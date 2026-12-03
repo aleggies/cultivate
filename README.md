@@ -1,64 +1,35 @@
 # 🍄 Cultivate
 
-A mushroom cultivation hub that lives on your iPhone and works offline. It covers grain spawn, tubs, agar, substrate batches and recipes, supplies, equipment, harvests, dry stock and lifetime stats, including past grows.
+A mushroom cultivation tracker for iPhone. It covers grain spawn, tubs, agar, substrate batches and recipes, supplies, equipment, harvests, dry stock and lifetime stats, including past grows. It works offline, and **all your data is encrypted on your phone**.
 
-## How it fits together
+**Install:** open **https://aleggies.github.io/cultivate/** in Safari → Share → **Add to Home Screen**.
+Anyone can install it. Everyone gets their own empty app, and their data stays on their own phone.
 
+## Privacy & encryption
+- Everything you enter is encrypted on the iPhone with **AES-256-GCM** before it's saved. That covers the main copy, the mirror copy, every snapshot and every backup file.
+- The encryption key is never stored in the clear. It's wrapped by your **passcode** (PBKDF2-SHA256, 600,000 rounds), your **recovery key** and, optionally, **Face ID** (a passkey with the PRF extension).
+- No accounts, no server, no analytics. A strict Content-Security-Policy blocks the app from contacting any other site. The only thing it downloads is app updates from this site.
+- The app locks when you leave it (after 5 minutes by default; you can change this) and clears your data from memory.
+- If you lose both your passcode and your recovery key, the data can't be recovered.
+
+## How updates work
 ```
-Claude ──push──▶ GitHub (private: aleggies/cultivate)
-                     │  every 2 min: fetch → verify SHA-256 of every file → atomic deploy
-                     ▼
-              Your PC (cultivate_server.py, reachable only on your tailnet, port 8443)
-                     │  when the app opens at home: verify every file again → snapshot data → install
-                     ▼
-              iPhone home-screen app (all data on the phone, works offline)
+Claude ──push──▶ GitHub repo (docs/ folder) ──▶ GitHub Pages ──▶ iPhone
 ```
+1. Claude edits the app, runs the full simulation (`tests/sim.py`) and pushes a new version.
+2. GitHub Pages publishes it within a minute or two.
+3. When the app is online, it downloads the update in the background and checks **every file's SHA-256**. A half-published, tampered or damaged release is refused.
+4. It installs **at the lock screen**, so it never interrupts you. It snapshots your (still encrypted) data first.
+5. If a new version fails to start, it **rolls back by itself**. A rescue screen also offers "go back" and "export encrypted backup".
 
-**Your data never leaves your devices.** It lives on the iPhone, with a daily copy on your PC. GitHub only holds the app code.
-
-## One-time setup (≈10 min, on your Windows PC)
-
-1. **Tailscale admin → DNS**: make sure MagicDNS is on and **HTTPS Certificates** are enabled.
-2. **Run the installer.** In the folder containing `install-windows.ps1`, open PowerShell and run:
-   ```powershell
-   powershell -ExecutionPolicy Bypass -File .\install-windows.ps1
-   ```
-   It will:
-   - install Git and Python with winget if they're missing
-   - make a **read-only key**, copy it to your clipboard and open the GitHub page to paste it
-   - set up a background task that starts when you sign in (no admin needed)
-   - print your iPhone link: `https://<your-pc>.<tailnet>.ts.net:8443/`
-3. **On the iPhone** (Tailscale on): open that link in **Safari** → Share → **Add to Home Screen**. Open Cultivate from the icon from then on.
-
-Updates and PC backups happen while the PC is awake. The app works fully offline either way.
-
-## Updates
-
-Ask Claude to change the app. Claude edits it, runs the full simulation and pushes a new version. Your PC checks it and deploys it within ~2 minutes. The next time you open the app at home, it updates itself:
-- It snapshots your data and backs it up to your PC first.
-- It installs only if **every file's SHA-256 matches**. Partial or corrupt downloads are refused.
-- If a new version fails to start, the app **rolls back by itself** after 3 tries. A rescue screen also offers "go back" and "export my data".
-- It never interrupts you mid-entry.
-
-## Backups (4 layers)
-
+## Backups
 | Layer | When | Where |
 |---|---|---|
-| ① Mirror copy | every save | iPhone (separate storage area) |
-| ② Snapshots | daily + before every update/restore/import/erase | iPhone |
-| ③ PC backup | daily + before updates, when at home | `%USERPROFILE%\Cultivate\data\backups` (30 days of everything + 1/month forever) |
-| ④ Backup file | when you tap Export | wherever you save it |
+| Mirror copy | every save | a second storage area on the iPhone (encrypted) |
+| Snapshots | daily + before every update/restore/import/erase | iPhone (encrypted) |
+| Backup file | when you tap Export | iCloud Drive / Files / AirDrop (encrypted) |
 
-If main storage is wiped or corrupted, the app recovers automatically from ① then ②. You can restore from ②, ③ or ④ in **Settings**.
+If the main copy is ever wiped or damaged, the app recovers automatically from the mirror, then from snapshots. To move to a new phone: Export → on the new phone, open the link → **Restore from a backup file**.
 
-## PC commands
-```powershell
-$D="$env:USERPROFILE\Cultivate"
-py "$D\cultivate_server.py" --repo "$D\repo" --data "$D\data" --status     # what's deployed, last error
-py "$D\cultivate_server.py" --repo "$D\repo" --data "$D\data" --rollback   # serve the previous release
-Get-Content "$D\data\server.log" -Tail 30
-Start-ScheduledTask Cultivate                                           # (re)start the server
-```
-Uninstall: `Unregister-ScheduledTask Cultivate -Confirm:$false; tailscale serve --https=8443 off; Remove-Item -Recurse "$env:USERPROFILE\Cultivate"`
-
-Your data is tied to the link. If you ever move the server: Export backup → install from the new link → Restore from file.
+## One-time GitHub setup
+Repo **Settings → Pages → Build and deployment → Deploy from a branch → `main` / `/docs`**. The repo must be public for free GitHub Pages. Only the app code is public, never anyone's data.

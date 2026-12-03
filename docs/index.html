@@ -4,6 +4,7 @@
 <meta charset="utf-8">
 <meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
 <meta name="color-scheme" content="light dark">
+<meta http-equiv="Content-Security-Policy" content="default-src 'self'; script-src 'self' 'unsafe-inline'; style-src 'self' 'unsafe-inline'; img-src 'self' data: blob:; connect-src 'self'; worker-src 'self'; manifest-src 'self'; object-src 'none'; base-uri 'none'">
 <meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2F2F7">
 <meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
 <meta name="apple-mobile-web-app-capable" content="yes">
@@ -142,6 +143,27 @@ main{padding:calc(48px + env(safe-area-inset-top)) 16px calc(96px + env(safe-are
 .qb{border:0;background:var(--tintf);color:#fff;border-radius:999px;padding:6px 13px;font-weight:600;font-size:15px}
 .done{color:var(--tint)}
 .big{font-size:15px;line-height:1.45;letter-spacing:-.24px}
+/* lock screen */
+#lock{position:fixed;inset:0;z-index:70;background:var(--bg);display:none;overflow:auto;padding:calc(env(safe-area-inset-top) + 8vh) 28px calc(env(safe-area-inset-bottom) + 24px)}
+#lock.on{display:block}
+body.locked main,body.locked #tabs,body.locked #nav{visibility:hidden}
+.lk{max-width:380px;margin:0 auto;text-align:center;display:flex;flex-direction:column;align-items:stretch;gap:12px}
+.lk.shake{animation:shake .4s}
+@keyframes shake{20%,60%{transform:translateX(-8px)}40%,80%{transform:translateX(8px)}}
+.lki{width:84px;height:84px;border-radius:19px;margin:0 auto 6px;box-shadow:0 6px 20px rgba(0,0,0,.15)}
+.lkt{font-size:28px;font-weight:700;margin:0;letter-spacing:.36px}
+.lks{color:var(--mu);font-size:15px;margin:0 0 10px;line-height:1.4}
+.lkin{width:100%;border:0;background:var(--card);border-radius:12px;padding:14px 16px;font:inherit;color:var(--tx);text-align:center;outline:none;margin-bottom:10px}
+.tbtn.wide{width:100%;margin-top:0}
+.tbtn:disabled{opacity:.45}
+.lkb{border:0;background:var(--card);color:var(--tint);border-radius:12px;padding:12px;display:flex;align-items:center;justify-content:center;gap:8px;font-weight:600;flex:1}
+.lkrow{display:flex;gap:10px}
+.lkl{border:0;background:none;color:var(--tint);padding:8px;font-size:15px}
+.lkl.danger{color:var(--red)}
+.lkchk{display:flex;align-items:center;gap:10px;justify-content:center;font-size:15px;margin:6px 0}
+.lkchk input{width:22px;height:22px;accent-color:var(--tintf)}
+.rkey{font:600 17px/1.5 ui-monospace,"SF Mono",Menlo,monospace;letter-spacing:.5px;word-break:break-all;user-select:all;-webkit-user-select:all}
+.rkey.big{background:var(--card);border-radius:12px;padding:16px;font-size:19px}
 </style>
 </head>
 <body>
@@ -149,6 +171,7 @@ main{padding:calc(48px + env(safe-area-inset-top)) 16px calc(96px + env(safe-are
 <main id="view"></main>
 <nav id="tabs"></nav>
 <div id="ov"></div><div id="sheet"></div>
+<div id="lock" role="dialog" aria-label="Cultivate is locked"></div>
 <div id="asov"></div><div id="as"></div>
 <input type="file" id="imp" accept="application/json,.json" hidden>
 <input type="file" id="impcsv" accept=".csv,text/csv" hidden>
@@ -158,19 +181,19 @@ main{padding:calc(48px + env(safe-area-inset-top)) 16px calc(96px + env(safe-are
    that can always export raw data and roll back to the previous version. */
 window.__booted=false;
 (function(){
-  function rescue(msg){
-    if(window.__booted||document.getElementById('rescue'))return;
+  function rescue(msg,force){
+    if((window.__booted&&!force)||document.getElementById('rescue'))return;
     var d=document.createElement('div');d.id='rescue';
     d.style.cssText='position:fixed;inset:0;z-index:99;background:var(--bg);color:var(--tx);padding:calc(env(safe-area-inset-top) + 24px) 20px 20px;font:16px/1.5 -apple-system,system-ui,sans-serif;overflow:auto';
-    d.innerHTML='<h2 style="margin:0 0 8px">Cultivate couldn’t start</h2><p>Your data is safe on this phone. Pick an option:</p>'+
+    d.innerHTML='<h2 style="margin:0 0 8px">Cultivate couldn’t start</h2><p>Your data is safe and encrypted on this iPhone. Pick an option:</p>'+
       '<p><button id="rb1" style="width:100%;padding:14px;border-radius:12px;border:0;background:var(--tintf);color:#fff;font:inherit;font-weight:600">↩︎ Go back to the previous version</button></p>'+
-      '<p><button id="rb2" style="width:100%;padding:14px;border-radius:12px;border:0;background:var(--card);color:var(--tint);font:inherit">💾 Export my data</button></p>'+
+      '<p><button id="rb2" style="width:100%;padding:14px;border-radius:12px;border:0;background:var(--card);color:var(--tint);font:inherit">💾 Export encrypted backup</button></p>'+
       '<p><button id="rb3" style="width:100%;padding:14px;border-radius:12px;border:0;background:var(--card);color:var(--tint);font:inherit">Try again</button></p>'+
       '<p style="color:var(--mu);font-size:13px">Error: '+String(msg).replace(/</g,'&lt;')+'</p>';
     (document.body||document.documentElement).appendChild(d);
     document.getElementById('rb1').onclick=function(){var c=navigator.serviceWorker&&navigator.serviceWorker.controller;if(!c){alert('No previous version stored on this phone.');return}
       navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.type==='rolledback'){e.data.ok?location.reload():alert('No previous version stored on this phone.')}});c.postMessage({type:'rollback'})};
-    document.getElementById('rb2').onclick=function(){var raw=localStorage.getItem('cultivate.v1')||'{}';var name='cultivate-rescue-'+Date.now()+'.json';
+    document.getElementById('rb2').onclick=function(){var v={},dt={};try{v=JSON.parse(localStorage.getItem('cultivate.vault')||'{}');dt=JSON.parse(localStorage.getItem('cultivate.data')||'{}')}catch(e){}var raw=JSON.stringify({format:'cultivate-encrypted-backup',v:1,app:'Cultivate',created:new Date().toISOString(),vault:{v:v.v,id:v.id,pass:v.pass,rec:v.rec},data:dt});var name='cultivate-rescue-'+Date.now()+'.json';
       try{var f=new File([raw],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]});return}}catch(e){}
       var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));a.download=name;a.click()};
     document.getElementById('rb3').onclick=function(){location.reload()};
@@ -202,11 +225,11 @@ const fmtG=g=>Math.abs(g)>=1000?num(g/1000)+' kg':Math.round(g*10)/10+' g';
 const plural=(n,w,p)=>`${n} ${n===1?w:(p||w+'s')}`;
 const fmtAmt=n=>n>=100?Math.round(n):n>=10?Math.round(n*10)/10:Math.round(n*100)/100;
 
-const APP_VERSION='1.1.0'; // stamped by tools/release.py
+const APP_VERSION='2.0.0'; // stamped by tools/release.py
 const SCHEMA=3;            // bump + add a MIGRATIONS step when the data shape changes (additive only)
-const KEY='cultivate.v1';
+const KEY='cultivate.data', VKEY='cultivate.vault', LEGACY_KEY='cultivate.v1';
 const COLS=['species','supplies','equipment','recipes','substrates','plates','spawn','tubs','harvests','stocklog','journal'];
-function normalize(d){COLS.forEach(c=>d[c]=Array.isArray(d[c])?d[c]:[]);d.settings=Object.assign({shakeAt:30,pastWarn:3,lastBackup:null,hostBackup:true,lastHostBackup:null,lastSnapshot:null},d.settings||{});return d}
+function normalize(d){COLS.forEach(c=>d[c]=Array.isArray(d[c])?d[c]:[]);d.settings=Object.assign({shakeAt:30,pastWarn:3,lastBackup:null,lastSnapshot:null,lockAfter:5},d.settings||{});return d}
 const MIGRATIONS={1:d=>d /* v1 -> v2: new settings fields, filled in by normalize() */,2:d=>{(d.tubs||[]).forEach(t=>{if(!t.container)t.container='Monotub'});return d}};
 function migrate(d){normalize(d);let v=+d.v||1;if(v>SCHEMA)return d;while(v<SCHEMA){d=(MIGRATIONS[v]||(x=>x))(d)||d;v++}d.v=SCHEMA;return normalize(d)}
 const validData=d=>!!(d&&typeof d==='object'&&!Array.isArray(d)&&COLS.some(c=>Array.isArray(d[c])));
@@ -214,45 +237,82 @@ const parseData=raw=>{if(!raw)return null;try{const d=typeof raw==='string'?JSON
 const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
 const safe=p=>withTimeout(p,4000).catch(e=>{console.warn(e);return null});
 
-/* IndexedDB: second copy of the data (mirror) + snapshots. Separate from localStorage on purpose. */
+/* ---------- encryption (AES-256-GCM, keys never stored in the clear) ----------
+   A random 256-bit data key encrypts everything. That key is stored only "wrapped" (encrypted) by:
+   your passcode (PBKDF2-SHA256, 600k rounds), your recovery key, and optionally Face ID (passkey PRF). */
+const TE=new TextEncoder(),TD=new TextDecoder();
+const rand=n=>crypto.getRandomValues(new Uint8Array(n));
+function b64e(buf){const u=buf instanceof Uint8Array?buf:new Uint8Array(buf);let s='';for(let i=0;i<u.length;i+=0x8000)s+=String.fromCharCode.apply(null,u.subarray(i,i+0x8000));return btoa(s)}
+function b64d(s){const b=atob(s),u=new Uint8Array(b.length);for(let i=0;i<b.length;i++)u[i]=b.charCodeAt(i);return u}
+async function kdf(secret,salt,iter){const base=await crypto.subtle.importKey('raw',TE.encode(secret.normalize('NFKC')),'PBKDF2',false,['deriveKey']);return crypto.subtle.deriveKey({name:'PBKDF2',hash:'SHA-256',salt,iterations:iter},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function hkdfKey(secret){const base=await crypto.subtle.importKey('raw',secret,'HKDF',false,['deriveKey']);return crypto.subtle.deriveKey({name:'HKDF',hash:'SHA-256',salt:TE.encode('cultivate-faceid-v1'),info:TE.encode('wrap')},base,{name:'AES-GCM',length:256},false,['encrypt','decrypt'])}
+async function seal(key,bytes,aad){const iv=rand(12);return{iv:b64e(iv),ct:b64e(await crypto.subtle.encrypt({name:'AES-GCM',iv,additionalData:TE.encode(aad)},key,bytes))}}
+async function unseal(key,o,aad){return new Uint8Array(await crypto.subtle.decrypt({name:'AES-GCM',iv:b64d(o.iv),additionalData:TE.encode(aad)},key,b64d(o.ct)))}
+const importDEK=raw=>crypto.subtle.importKey('raw',raw,'AES-GCM',false,['encrypt','decrypt']);
+const PASS_ITER=600000,REC_ITER=200000;
+const normRec=s=>(s||'').toUpperCase().replace(/[^A-Z0-9]/g,'');
+function newRecoveryKey(){const A='ABCDEFGHJKLMNPQRSTUVWXYZ23456789',r=rand(25);let k='';for(let i=0;i<25;i++){k+=A[r[i]%32];if(i%5===4&&i<24)k+='-'}return k}
+async function wrapPass(raw,pass){const salt=rand(16);return{salt:b64e(salt),iter:PASS_ITER,...await seal(await kdf(pass,salt,PASS_ITER),raw,'cultivate-dek')}}
+async function wrapRec(raw,rk){const salt=rand(16);return{salt:b64e(salt),iter:REC_ITER,...await seal(await kdf(normRec(rk),salt,REC_ITER),raw,'cultivate-dek')}}
+async function unwrapWith(w,secret){return unseal(await kdf(secret,b64d(w.salt),w.iter),w,'cultivate-dek')}
+// try passcode first, then recovery key; returns raw key bytes or null
+async function unwrapAny(vault,secret){
+  if(vault&&vault.pass){try{return await unwrapWith(vault.pass,secret)}catch(e){}}
+  if(vault&&vault.rec){try{return await unwrapWith(vault.rec,normRec(secret))}catch(e){}}
+  return null}
+let VAULT=null,DEK=null;
+async function loadVault(){let v=null;try{v=JSON.parse(localStorage.getItem(VKEY)||'null')}catch(e){}
+  if(!v||!v.pass){const m=await safe(IDB.get('vault'));try{v=m?JSON.parse(m):null}catch(e){v=null}if(v&&v.pass)try{localStorage.setItem(VKEY,JSON.stringify(v))}catch(e){}}
+  return v&&v.pass?v:null}
+async function storeVault(){const s=JSON.stringify(VAULT);try{localStorage.setItem(VKEY,s)}catch(e){}await safe(IDB.put('vault',s))}
+async function encryptData(obj){const o=await seal(DEK,TE.encode(JSON.stringify(obj)),'cultivate-data');return JSON.stringify({c:'cultivate',v:1,...o})}
+async function decryptData(env,key=DEK){try{const o=typeof env==='string'?JSON.parse(env):env;if(!o||o.c!=='cultivate')return null;return parseData(TD.decode(await unseal(key,o,'cultivate-data')))}catch(e){return null}}
+
+/* IndexedDB: second copy of the (encrypted) data + snapshots. Separate from localStorage on purpose. */
 const IDB={db:null,
   open(){return this.db||(this.db=new Promise((res,rej)=>{const r=indexedDB.open('cultivate',1);r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains('kv'))db.createObjectStore('kv');if(!db.objectStoreNames.contains('snaps'))db.createObjectStore('snaps',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>{this.db=null;rej(r.error)}}))},
   async tx(store,mode,fn){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction(store,mode),req=fn(t.objectStore(store));t.oncomplete=()=>res(req?req.result:undefined);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})},
-  get(k){return this.tx('kv','readonly',s=>s.get(k))},put(k,v){return this.tx('kv','readwrite',s=>s.put(v,k))},
+  get(k){return this.tx('kv','readonly',s=>s.get(k))},put(k,v){return this.tx('kv','readwrite',s=>s.put(v,k))},del(k){return this.tx('kv','readwrite',s=>s.delete(k))},
+  keys(){return this.tx('kv','readonly',s=>s.getAllKeys())},
   snaps(){return this.tx('snaps','readonly',s=>s.getAll())},addSnap(x){return this.tx('snaps','readwrite',s=>s.put(x))},delSnap(id){return this.tx('snaps','readwrite',s=>s.delete(id))}};
-let mirrorT=null;
-function mirrorNow(){clearTimeout(mirrorT);mirrorT=null;return safe(IDB.put('db',JSON.stringify(DB)))}
-function save(){
-  try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){toast('⚠️ Phone storage problem — your mirror copy is still saving. Export a backup soon.',8000)}
-  clearTimeout(mirrorT);mirrorT=setTimeout(mirrorNow,400);
-}
-document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&mirrorT)mirrorNow()});
+let saving=null,dirty=false;
+function save(){if(!DEK||!DB)return;dirty=true;if(saving)return;
+  saving=(async()=>{try{while(dirty){dirty=false;const env=await encryptData(DB);
+    try{localStorage.setItem(KEY,env)}catch(e){toast('⚠️ Phone storage problem — your mirror copy is still saving. Export a backup soon.',8000)}
+    await safe(IDB.put('db',env))}}finally{saving=null}})()}
+async function flushSave(){while(saving)await saving}
+const mirrorNow=flushSave;
 async function loadData(){
   let raw=null;try{raw=localStorage.getItem(KEY)}catch(e){}
-  let d=parseData(raw);if(d)return{d,src:'local'};
+  let d=await decryptData(raw);if(d)return{d,src:'local'};
   if(raw)await safe(IDB.put('corrupt-'+Date.now(),raw)); // keep anything unreadable, never throw it away
-  d=parseData(await safe(IDB.get('db')));if(d)return{d,src:'mirror'};
-  const snaps=(await safe(IDB.snaps()))||[];snaps.sort((a,b)=>b.ts-a.ts);
+  d=await decryptData(await safe(IDB.get('db')));if(d)return{d,src:'mirror'};
+  const snaps=((await safe(IDB.snaps()))||[]).sort((a,b)=>b.ts-a.ts);
   const hasContent=x=>['harvests','journal','spawn','tubs','substrates'].some(k=>(x[k]||[]).length);
-  for(const s of snaps){d=parseData(s.data);if(d&&hasContent(d))return{d,src:'snapshot'}}
-  for(const s of snaps){d=parseData(s.data);if(d)return{d,src:'snapshot'}}
+  const dec=[];for(const s of snaps){const x=await decryptData(s.data);if(x)dec.push(x)}
+  d=dec.find(hasContent)||dec[0];if(d)return{d,src:'snapshot'};
+  let legacy=null;try{legacy=parseData(localStorage.getItem(LEGACY_KEY))}catch(e){}
+  if(legacy)return{d:legacy,src:'legacy'};
   return{d:seed(),src:'new'};
 }
+// remove anything stored unencrypted by older versions
+async function purgePlaintext(){try{localStorage.removeItem(LEGACY_KEY)}catch(e){}
+  const m=await safe(IDB.get('db'));if(m&&parseData(m))await safe(IDB.del('db'));
+  for(const s of (await safe(IDB.snaps()))||[]){if(parseData(s.data)){const x=parseData(s.data);s.data=await encryptData(x);delete s.counts;await safe(IDB.addSnap(s))}}
+  for(const k of (await safe(IDB.keys()))||[]){if(String(k).startsWith('corrupt-')){const v=await safe(IDB.get(k));if(parseData(v))await safe(IDB.del(k))}}
+  save();await flushSave()}
 const SNAP_KEEP={daily:14,'pre-update':10,'pre-restore':5,'pre-import':5,'pre-wipe':5,'pre-migration':5,manual:20};
-const snapCounts=()=>`${DB.spawn.length} jars · ${DB.tubs.length} tubs · ${DB.harvests.length} harvests · ${DB.journal.length} log entries`;
+// Snapshots copy the encrypted data as-is, so they work even while the app is locked.
 async function snapshot(reason){
-  try{await withTimeout(IDB.addSnap({id:Date.now()+'-'+reason,ts:Date.now(),reason,version:APP_VERSION,counts:snapCounts(),data:JSON.stringify(DB)}),5000);
+  try{if(DEK&&DB){save();await flushSave()}
+    let env=null;try{env=localStorage.getItem(KEY)}catch(e){}if(!env)env=await safe(IDB.get('db'));if(!env)return false;
+    await withTimeout(IDB.addSnap({id:Date.now()+'-'+reason,ts:Date.now(),reason,version:APP_VERSION,data:env}),5000);
     const all=await IDB.snaps(),mine=all.filter(s=>s.reason===reason).sort((a,b)=>b.ts-a.ts);
     for(const s of mine.slice(SNAP_KEEP[reason]||10))await IDB.delSnap(s.id);return true}catch(e){console.warn('snapshot failed',e);return false}
 }
 async function dailySnapshot(){if(S().lastSnapshot===today())return;if(await snapshot('daily')){S().lastSnapshot=today();save()}}
 function fetchT(url,opt={},ms=8000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(url,{...opt,signal:c.signal,cache:'no-store'}).finally(()=>clearTimeout(t))}
-async function hostBackup(force){
-  if(S().hostBackup===false)return false;if(!force&&S().lastHostBackup===today())return false;
-  try{const r=await fetchT('api/backup',{method:'POST',headers:{'Content-Type':'application/json','X-Cultivate':'1'},body:JSON.stringify({app:APP_VERSION,data:DB})});
-    if(!r.ok)throw new Error('HTTP '+r.status);S().lastHostBackup=today();save();return true}catch(e){return false}
-}
-async function replaceData(d,reason){await snapshot(reason);DB=migrate(d);save();await mirrorNow();render()}
+async function replaceData(d,reason){await snapshot(reason);DB=migrate(d);save();await flushSave();render()}
 
 let DB=null;
 
@@ -303,7 +363,10 @@ const ICONS={
  file:P('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z')+P('M14 3v5h5'),
  minus:P('M5 12h14'),
  flag:P('M5 21V4')+P('M5 4h11l-2 4 2 4H5'),
- pc:'<rect x="3" y="4" width="18" height="12" rx="1.5"/>'+P('M9 20h6M12 16v4')
+ pc:'<rect x="3" y="4" width="18" height="12" rx="1.5"/>'+P('M9 20h6M12 16v4'),
+ lock:'<rect x="5" y="10.5" width="14" height="10" rx="2"/>'+P('M8 10.5V7.5a4 4 0 0 1 8 0v3'),
+ key:'<circle cx="8" cy="14" r="4"/>'+P('M11 11l9-9M16.5 5.5l2.5 2.5M14 8l2 2'),
+ face:P('M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 16c1.5 1 3.5 1 5 0')
 };
 const icon=(n,s=22,w=1.8)=>`<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
 const tile=(n,col,s=30)=>`<span class="tile" style="background:${col};width:${s}px;height:${s}px;border-radius:${Math.round(s*.225)}px">${icon(n,Math.round(s*.6),s>40?1.7:2)}</span>`;
@@ -457,8 +520,8 @@ function alerts(){
   DB.substrates.forEach(x=>{if(subWarn(x))out.push({lvl:C.orange,ic:'layers',tx:`${x.name}: use soon`,s:`Pasteurized ${daysSince(x.treated)} days ago`,c:'substrates',id:x.id})});
   DB.equipment.forEach(x=>{if(x.status==='Needs attention')out.push({lvl:C.red,ic:'wrench',tx:`${x.name} needs attention`,s:'Tap to see notes',c:'equipment',id:x.id})});
   const hasData=DB.journal.length+DB.harvests.length+DB.spawn.length>0;
-  const lb=[st.lastBackup,st.lastHostBackup].filter(Boolean).sort().pop();
-  if(hasData&&(!lb||daysSince(lb)>14))out.push({lvl:C.blue,ic:'shield',tx:'Back up your data',s:lb?`No off-phone backup since ${rel(lb)}`:'No off-phone backup yet',fn:()=>sheetOpen(settingsFn)});
+  const lb=st.lastBackup;
+  if(hasData&&(!lb||daysSince(lb)>14))out.push({lvl:C.blue,ic:'shield',tx:'Export an encrypted backup',s:lb?`Last backup file ${rel(lb)} — save one to iCloud Drive`:'Save one to iCloud Drive or Files',fn:()=>sheetOpen(settingsFn)});
   return out;
 }
 
@@ -511,11 +574,12 @@ const INFO={
  recipesinfo:['book',C.indigo,'Recipe ingredients','Write one ingredient per line with the amount first, like “2 qt vermiculite” or “650 g coco coir”.\n\nMix a batch scales the recipe and can subtract matching ingredients from Inventory. Units convert automatically within weight (g, kg, oz, lb) and volume (mL, L, cup, qt, gal).'],
  past:['history',C.indigo,'Past grows','Add grows you did before you had Cultivate so your all-time stats and species history are complete. Past harvests don’t go into your kitchen stock unless you choose to.'],
  csv:['file',C.teal,'Import harvests from CSV','Columns: date, species, tub, flush, wet_g, dry_g, notes (the same format Cultivate exports). New species and tubs are created as needed, and imported tubs are marked as past grows.'],
- updates:['refresh',C.green,'How updates work','New versions come from your PC over Tailscale. When you open the app at home, Cultivate:\n\n1. checks every file’s fingerprint (SHA-256), so a partial or damaged download is refused\n2. snapshots your data and backs it up to your PC\n3. installs, waiting until you’re not typing\n4. goes back to the previous version by itself if the new one fails to start\n\nAway from home everything keeps working offline.'],
- mirror:['shield',C.green,'Mirror copy','Every save goes to two separate storage areas on this iPhone. If the main one is ever wiped or damaged, Cultivate restores from the mirror automatically.'],
- snapshots:['history',C.blue,'Snapshots','Full copies of your data kept on this iPhone: one a day (14 kept), plus before every update, restore, import or erase.'],
- hostbackup:['pc',C.indigo,'PC backup','Once a day (and before every update) the app sends a copy of your data to your PC when it can reach it over Tailscale. Your PC keeps 30 days of every backup plus one per month forever.'],
- exportfile:['down',C.orange,'Backup file','A file you save wherever you like: Files, iCloud Drive, AirDrop or Taildrop. Restore it on any phone.'],
+ updates:['refresh',C.green,'How updates work','New versions are published to GitHub. When Cultivate is online it:\n\n1. downloads the new version in the background and checks every file’s fingerprint (SHA-256) — a partial or damaged download is refused\n2. waits until the app is locked, so it never interrupts you\n3. takes a snapshot of your (still-encrypted) data, then installs\n4. goes back to the previous version by itself if the new one fails to start\n\nUpdates only contain app code. Your data never goes anywhere.'],
+ mirror:['shield',C.green,'Mirror copy','Every save is encrypted and written to two separate storage areas on this iPhone. If the main one is ever wiped or damaged, Cultivate restores from the mirror automatically.'],
+ snapshots:['history',C.blue,'Snapshots','Encrypted copies of your data kept on this iPhone: one a day (14 kept), plus before every update, restore, import or erase.'],
+ exportfile:['down',C.orange,'Encrypted backup files','Export saves an encrypted file you can keep in iCloud Drive, Files or AirDrop to another device. It opens only with your passcode or recovery key (the ones you had when you made it).\n\nTo move to a new iPhone: install Cultivate there, tap “Restore from a backup file” on the welcome screen and pick the file.'],
+ security:['lock',C.blue,'How your data is protected','• Everything you enter is encrypted on this iPhone with AES-256-GCM before it’s saved — the main copy, the mirror, every snapshot and every backup file.\n• The encryption key is itself locked by your passcode (600,000 rounds of PBKDF2), your recovery key and, if you turn it on, Face ID.\n• Cultivate has no accounts, no server and no analytics. It never sends your data anywhere — the only thing it downloads is app updates.\n• Other people who install Cultivate get their own empty, separately encrypted app.\n\nIf you forget your passcode and lose your recovery key, the data can’t be recovered — not even by Claude.'],
+ faceid:['face',C.green,'Face ID unlock','Face ID uses a passkey stored in your iCloud Keychain to unlock the encryption key. Your passcode and recovery key keep working too.\n\nThis needs a recent iOS. If your iPhone doesn’t support it yet, Cultivate tells you and you keep using your passcode.'],
  install:['down',C.blue,'Add to Home Screen','In Safari, tap the Share button, then “Add to Home Screen”. Open Cultivate from the icon from then on — the installed app works offline and keeps its own storage.'],
  type_spawn:['jar',C.orange,'Grain spawn','Jars or bags of sterilized grain colonized from agar or liquid culture. Log % daily to get shake & break and full-colonization dates, then spawn them to a tub.'],
  type_tubs:['tub',C.green,'Tubs','Bulk grows: monotubs, bags, buckets. Track colonization, casing, fruiting, flushes, wet and dry yields and BE.'],
@@ -730,7 +794,7 @@ function plusFor(){const t=UI.tab,s=UI.sub[t];
   if(t==='inv')return s==='dry'?editItem('stocklog'):editItem(s);
   if(s==='species')return editItem('species');
   actionSheet('Add to stats',[{label:'Log a harvest',fn:()=>editItem('harvests')},{label:'Add a past grow',fn:()=>sheetOpen(pastGrowFn())},{label:'Import harvests (CSV)',fn:()=>$('#impcsv').click()}])}
-function render(){
+function render(){if(!DB)return;
   const t=TABS.find(t=>t.k===UI.tab)||TABS[0];
   $('#navT').textContent=t.l;
   $('#navL').innerHTML=t.k==='home'||t.k==='stats'?navBtn('gear',()=>sheetOpen(settingsFn),'Settings'):'';
@@ -809,74 +873,195 @@ function breakdownFn(kind){return()=>{const H=DB.harvests,val=hs=>kind==='count'
    +group(Object.keys(yrs).sort().reverse().map(y=>row({ic:'cal',col:C.red,t:y,s:plural(yrs[y].length,'harvest'),v:val(yrs[y]),fn:()=>sheetPush(()=>({title:y,body:group(yrs[y].slice().sort(byDate('date')).map(harvestRow).join(''),'Harvests in '+y)}))})).join(''),'By year')}}}
 
 /* ---------- settings ---------- */
-function settingsFn(){const st=S(),hb=st.hostBackup!==false;
+function settingsFn(){const st=S();
   const num2=(k,l,u,info)=>`<label class="frow"><span>${l}</span><input type="number" inputmode="numeric" data-set="${k}" value="${st[k]}"><em>${u}</em><button class="ib" style="margin-left:6px" ${on(()=>showInfo(info))} aria-label="About">${icon('info',20)}</button></label>`;
+  const la=+st.lockAfter;const LOCKS=[[0,'Immediately'],[1,'After 1 minute'],[5,'After 5 minutes'],[15,'After 15 minutes'],[60,'After 1 hour']];
   return{title:'Settings',body:
    `<div class="sec"><div class="sh"><span>Grow settings</span></div><div class="grp">${num2('shakeAt','Shake & break at','%','shake')}${num2('pastWarn','Pasteurized warning','days','pasteurized')}</div></div>`
+   +group(row({ic:'lock',col:C.blue,t:'Lock now',fn:()=>lock()})
+     +`<label class="frow"><span>Auto-lock</span><select data-set="lockAfter" aria-label="Auto-lock">${LOCKS.map(([v,l])=>`<option value="${v}" ${v===la?'selected':''}>${l}</option>`).join('')}</select>${chevron()}</label>`
+     +row({ic:'key',col:C.gray,t:'Change passcode',fn:changePasscode})
+     +(hasWebAuthn()?`<div class="row wi" ${on(()=>showInfo('faceid'))}>${tile('face',C.green)}<div class="rt"><div class="t1">Unlock with Face ID</div><div class="t2">${VAULT&&VAULT.face?'On':'Off'}</div></div><input type="checkbox" class="sw" id="faceSw" ${VAULT&&VAULT.face?'checked':''} aria-label="Face ID"></div>`:'')
+     +row({ic:'shield',col:C.indigo,t:'New recovery key',s:'Replaces your old one',fn:newRecovery})
+     +row({ic:'info',col:C.gray,t:'How your data is protected',fn:()=>showInfo('security')}),'Security & privacy','Your data is encrypted on this iPhone and never leaves it unless you export it.')
    +group(`<div id="appStatus">${statusHTML('<span class="t2">checking…</span>')}</div>`+row({t:'Check for updates',cls:'btn',fn:()=>checkUpdates(true)})+row({ic:'refresh',col:C.green,t:'How updates work',fn:()=>showInfo('updates')}),'App & updates')
-   +group(row({ic:'shield',col:C.green,t:'Mirror copy',s:'Every save · on this iPhone',fn:()=>showInfo('mirror')})
+   +group(row({ic:'shield',col:C.green,t:'Mirror copy',s:'Every save · encrypted',fn:()=>showInfo('mirror')})
      +row({ic:'history',col:C.blue,t:'Snapshots',s:'<span id="snapInfo">…</span>',fn:()=>sheetPush(snapshotsFn())})
-     +`<div class="row wi">${tile('pc',C.indigo)}<div class="rt"><div class="t1">PC backup</div><div class="t2">${hb?(st.lastHostBackup?'Last '+rel(st.lastHostBackup):'Not yet'):'Off'} · daily</div></div><input type="checkbox" class="sw" data-toggle="hostBackup" ${hb?'checked':''} aria-label="PC backups"></div>`
-     +row({t:'Back up to PC now',cls:'btn',fn:DO.hostnow})+row({t:'Restore from a PC backup',cls:'btn',fn:()=>sheetPush(hostBackupsFn())})
-     +row({ic:'down',col:C.orange,t:'Export backup file',s:st.lastBackup?'Last '+rel(st.lastBackup):'Never',fn:DO.export})+row({t:'Restore from a file',cls:'btn',fn:DO.import})+row({ic:'info',col:C.gray,t:'About backups',fn:()=>showInfo('hostbackup')}),'Backups','Your data lives on this iPhone, with copies in four places.')
-   +group(row({ic:'file',col:C.teal,t:'Export harvests (CSV)',fn:DO.csv})+row({ic:'up',col:C.teal,t:'Import harvests (CSV)',fn:()=>$('#impcsv').click()})+row({ic:'history',col:C.indigo,t:'Add a past grow',fn:()=>sheetPush(pastGrowFn())}),'Data')
+     +row({ic:'down',col:C.orange,t:'Export encrypted backup',s:st.lastBackup?'Last '+rel(st.lastBackup):'Never',fn:DO.export})+row({t:'Restore from a backup file',cls:'btn',fn:DO.import})+row({ic:'info',col:C.gray,t:'About backups',fn:()=>showInfo('exportfile')}),'Backups','All backups are encrypted. Save exported files to iCloud Drive or Files.')
+   +group(row({ic:'file',col:C.teal,t:'Export harvests (CSV)',s:'Spreadsheet — not encrypted',fn:DO.csv})+row({ic:'up',col:C.teal,t:'Import harvests (CSV)',fn:()=>$('#impcsv').click()})+row({ic:'history',col:C.indigo,t:'Add a past grow',fn:()=>sheetPush(pastGrowFn())}),'Data')
    +group(row({t:'Erase all data',cls:'danger',fn:DO.wipe}),'','A snapshot is kept so you can undo.')
-   +group(row({t:'Version',v:'v'+esc(APP_VERSION),fn:()=>showInfo('updates')})+row({t:'Items tracked',v:String(COLS.reduce((a,c)=>a+DB[c].length,0)),fn:()=>{sheetClose();go('stats','overview')}}),'About'),
-   mount:settingsAsync}}
+   +group(row({t:'Version',v:'v'+esc(APP_VERSION),fn:()=>showInfo('updates')})+row({t:'Items tracked',v:String(COLS.reduce((a,c)=>a+DB[c].length,0)),fn:()=>{sheetClose();go('stats','overview')}})+row({t:'Privacy',v:'No accounts · no tracking',fn:()=>showInfo('security')}),'About'),
+   mount:()=>{settingsAsync();const f=$('#faceSw');if(f)f.addEventListener('change',e=>{e.stopPropagation();(f.checked?enableFaceId:disableFaceId)().catch(err=>{f.checked=!f.checked;toast(esc(err.message||'Face ID unavailable'),7000)})})}}}
 async function settingsAsync(){
   if(!$('#appStatus'))return;
   let srv='<span class="t2">checking…</span>';$('#appStatus').innerHTML=statusHTML(srv);
-  try{const r=await fetchT('api/status',{},5000);const j=await r.json();srv=`<span class="ok">Online</span> · v${esc(j.version)}`}catch(e){srv='Not reachable'}
+  try{const r=await fetchT('version.json?sw=check',{},6000);const j=await r.json();srv=j.version===APP_VERSION?`<span class="ok">Up to date</span> · v${esc(j.version)}`:`v${esc(j.version)} available`}catch(e){srv='Offline'}
   if($('#appStatus'))$('#appStatus').innerHTML=statusHTML(srv);
   const snaps=((await safe(IDB.snaps()))||[]).sort((a,b)=>b.ts-a.ts);
   if($('#snapInfo'))$('#snapInfo').textContent=snaps.length?`${plural(snaps.length,'snapshot')} · latest ${new Date(snaps[0].ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`:'None yet';
 }
-function statusHTML(srv){return row({ic:'pc',col:C.indigo,t:'Your PC',s:srv,fn:()=>showInfo('hostbackup')})+row({t:'Last update check',v:lastCheck?new Date(lastCheck).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'—',fn:()=>checkUpdates(true)})+(SWSTATE&&SWSTATE.previous?row({t:'Fallback version kept',v:'v'+esc(SWSTATE.previous),fn:()=>showInfo('updates')}):'')}
-function snapshotsFn(){let snaps=null;return()=>({title:'Snapshots',body:`<div id="snl2">${group(row({t:'Loading…'}))}</div>`,mount:async()=>{snaps=snaps||((await safe(IDB.snaps()))||[]).sort((a,b)=>b.ts-a.ts);
-  $('#snl2').innerHTML=group(snaps.map(s=>row({ic:'history',col:C.blue,id:s.id,k:'snap',t:new Date(s.ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),s:`${esc(s.reason)} · v${esc(s.version)}<br>${esc(s.counts||'')}`,fn:()=>actionSheet('Restore this snapshot?',[{label:'Restore',danger:1,fn:async()=>{const d=parseData(s.data);if(!d)return toast('That snapshot is unreadable.');await replaceData(d,'pre-restore');sheetClose();toast('✅ Snapshot restored')}}])})).join('')||row({t:'None yet'}),'On this iPhone','Saved daily and before every update, restore, import or erase. Your current data is snapshotted before any restore.');
+function statusHTML(srv){return row({ic:'refresh',col:C.green,t:'Latest version',s:srv,fn:()=>checkUpdates(true)})+row({t:'Last update check',v:lastCheck?new Date(lastCheck).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'—',fn:()=>checkUpdates(true)})+(SWSTATE&&SWSTATE.previous?row({t:'Fallback version kept',v:'v'+esc(SWSTATE.previous),fn:()=>showInfo('updates')}):'')}
+const snapStats=d=>d?`${d.spawn.length} jars · ${d.tubs.length} tubs · ${d.harvests.length} harvests · ${d.journal.length} log entries`:'unreadable';
+function snapshotsFn(){let snaps=null;return()=>({title:'Snapshots',body:`<div id="snl2">${group(row({t:'Loading…'}))}</div>`,mount:async()=>{
+  if(!snaps){snaps=((await safe(IDB.snaps()))||[]).sort((a,b)=>b.ts-a.ts);for(const s of snaps)s._d=await decryptData(s.data)}
+  $('#snl2').innerHTML=group(snaps.map(s=>row({ic:'history',col:C.blue,id:s.id,k:'snap',t:new Date(s.ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),s:`${esc(s.reason)} · v${esc(s.version)}<br>${esc(snapStats(s._d))}`,fn:()=>actionSheet('Restore this snapshot?',[{label:'Restore',danger:1,fn:async()=>{if(!s._d)return toast('That snapshot is unreadable.');await replaceData(s._d,'pre-restore');sheetClose();toast('✅ Snapshot restored')}}])})).join('')||row({t:'None yet'}),'On this iPhone · encrypted','Saved daily and before every update, restore, import or erase. Your current data is snapshotted before any restore.');
   $('#snl2').innerHTML+=group(row({t:'Take a snapshot now',cls:'btn',fn:DO.snapnow}))}})}
-function hostBackupsFn(){let list=null,err=false;return()=>({title:'PC Backups',body:`<div id="hbl">${group(row({t:'Loading…'}))}</div>`,mount:async()=>{
-  if(!list&&!err){try{list=await (await fetchT('api/backups',{},6000)).json()}catch(e){err=true}}
-  $('#hbl').innerHTML=err?emptyState('pc',C.gray,'PC not reachable','Connect to Tailscale with your PC on, then try again.'):group(list.map(b=>row({ic:'pc',col:C.indigo,k:'hb',id:b.name,t:new Date(b.mtime*1000).toLocaleString([], {month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}),s:Math.round(b.size/1024)+' KB',fn:()=>actionSheet('Replace data on this iPhone with this backup?',[{label:'Restore',danger:1,fn:async()=>{try{const j=await (await fetchT('api/backups/'+encodeURIComponent(b.name),{},10000)).json();const d=parseData(j.data||j);if(!d)throw 0;await replaceData(d,'pre-restore');sheetClose();toast('✅ Restored from PC backup')}catch(e){toast('Could not restore that backup.')}}}])})).join('')||row({t:'No PC backups yet'}),'On your PC')}})}
 
-/* ---------- actions ---------- */
+/* ---------- passcode prompts & security actions ---------- */
+function askSecret(title,label,note){return new Promise(res=>{let done=false;
+  sheetPush(()=>({title,left:{label:'Cancel',fn:()=>{done=true;sheetBack();res(null)}},right:{label:'OK',fn:()=>{const v=$('#sec_in').value;if(!v)return;done=true;sheetBack();res(v)}},
+    body:`<div class="hero">${tile('key',C.gray,56)}</div><form id="frm"><div class="sec"><div class="grp"><label class="frow"><span>${esc(label)}</span><input id="sec_in" type="password" autocomplete="current-password"></label></div>${note?`<div class="sf">${note}</div>`:''}</div><button type="submit" hidden></button></form>`,
+    mount:()=>{$('#frm').onsubmit=e=>{e.preventDefault();$('#snr').click()};$('#sec_in').focus()}}))})}
+async function rawDEKFromUser(why){const p=await askSecret('Confirm Passcode','Passcode',why);if(!p)return null;const raw=await unwrapAny(VAULT,p);if(!raw)toast('Wrong passcode');return raw}
+async function changePasscode(){const raw=await rawDEKFromUser('Enter your current passcode.');if(!raw)return;
+  const n1=await askSecret('New Passcode','New passcode','At least 6 characters.');if(!n1)return;if(n1.length<6){raw.fill(0);return toast('Passcode must be at least 6 characters')}
+  const n2=await askSecret('New Passcode','Confirm');if(n2!==n1){raw.fill(0);return toast('Passcodes didn’t match')}
+  VAULT.pass=await wrapPass(raw,n1);raw.fill(0);await storeVault();toast('✅ Passcode changed. Older backup files still open with the old passcode or your recovery key.',8000)}
+async function newRecovery(){const raw=await rawDEKFromUser('Enter your passcode to make a new recovery key.');if(!raw)return;
+  const rk=newRecoveryKey();VAULT.rec=await wrapRec(raw,rk);raw.fill(0);await storeVault();sheetPush(()=>recoveryView(rk,false))}
+function recoveryView(rk,onboard){return{title:'Recovery Key',left:onboard?{label:'',fn:()=>{}}:undefined,body:`<div class="hero">${tile('shield',C.indigo,60)}<h2 style="margin-top:12px">Save your recovery key</h2><div class="hs" style="padding:0 10px">If you forget your passcode, this is the only other way to unlock your data. Save it in the Passwords app or Notes.</div></div>
+  <div class="grp"><div class="row" style="cursor:default;justify-content:center"><div class="rkey" id="rkey">${rkHTML(rk)}</div></div></div>
+  <div class="acts" style="margin-top:14px"><button class="ab" ${on(()=>{navigator.clipboard&&navigator.clipboard.writeText(rk).then(()=>toast('Copied'),()=>toast('Couldn’t copy — write it down'))})}>${icon('copy',24)}<span>Copy</span></button>${navigator.share?`<button class="ab" ${on(()=>navigator.share({text:'Cultivate recovery key: '+rk}).catch(()=>{}))}>${icon('share',24)}<span>Share</span></button>`:''}</div>
+  ${onboard?'':group(row({t:'Done',cls:'btn',fn:sheetClose}),'','Your old recovery key no longer works for new backups.')}`}}
+const rkHTML=rk=>rk.split('-').map(g=>`<span style="white-space:nowrap">${esc(g)}</span>`).join('-<wbr>');
+const hasWebAuthn=()=>!!(window.PublicKeyCredential&&navigator.credentials&&navigator.credentials.create);
+async function faceKEK(cred,salt){const r=await navigator.credentials.get({publicKey:{challenge:rand(32),rpId:location.hostname,allowCredentials:[{type:'public-key',id:b64d(cred)}],userVerification:'required',timeout:60000,extensions:{prf:{eval:{first:b64d(salt)}}}}});
+  const o=r.getClientExtensionResults().prf;if(!o||!o.results||!o.results.first)throw new Error('Face ID can’t unlock encrypted data on this device yet — use your passcode.');return hkdfKey(o.results.first)}
+async function enableFaceId(){const raw=await rawDEKFromUser('Enter your passcode to turn on Face ID.');if(!raw)throw new Error('Face ID not turned on');
+  try{const salt=rand(32);const cred=await navigator.credentials.create({publicKey:{rp:{name:'Cultivate',id:location.hostname},user:{id:rand(16),name:'Cultivate',displayName:'Cultivate'},challenge:rand(32),pubKeyCredParams:[{type:'public-key',alg:-7},{type:'public-key',alg:-257}],authenticatorSelection:{authenticatorAttachment:'platform',residentKey:'required',userVerification:'required'},timeout:60000,extensions:{prf:{eval:{first:salt}}}}});
+    const ext=cred.getClientExtensionResults().prf;if(ext&&ext.enabled===false)throw new Error('This device can’t use Face ID for encryption — keep using your passcode.');
+    const kek=ext&&ext.results&&ext.results.first?await hkdfKey(ext.results.first):await faceKEK(b64e(cred.rawId),b64e(salt));
+    VAULT.face={cred:b64e(cred.rawId),salt:b64e(salt),...await seal(kek,raw,'cultivate-dek')};await storeVault();refreshSheet();toast('✅ Face ID unlock is on')}
+  finally{raw.fill(0)}}
+async function disableFaceId(){delete VAULT.face;await storeVault();refreshSheet();toast('Face ID unlock is off')}
+
+/* ---------- lock screen & first-run setup ---------- */
+function lockShell(inner){const L=$('#lock');L.innerHTML=`<div class="lk">${inner}</div>`;L.classList.add('on');document.body.classList.add('locked')}
+function hideLock(){$('#lock').classList.remove('on');$('#lock').innerHTML='';document.body.classList.remove('locked')}
+const lockHead=(h,p)=>`<img src="icon-192.png" class="lki" alt=""><h1 class="lkt">${h}</h1><p class="lks">${p}</p>`;
+function showLock(msg){
+  lockShell(`${lockHead('Cultivate',msg||'Enter your passcode')}<form id="lkf" autocomplete="on"><input type="text" name="username" value="Cultivate" autocomplete="username" hidden><input id="lkp" class="lkin" type="password" autocomplete="current-password" placeholder="Passcode" aria-label="Passcode"><button class="tbtn wide" id="lkgo">Unlock</button></form>
+   ${VAULT&&VAULT.face&&hasWebAuthn()?`<button class="lkb" id="lkface">${icon('face',22)}<span>Unlock with Face ID</span></button>`:''}
+   <button class="lkl" id="lkrec">Forgot passcode?</button>`);
+  $('#lkf').onsubmit=async e=>{e.preventDefault();const p=$('#lkp').value;if(!p)return;$('#lkgo').disabled=true;$('#lkgo').textContent='Unlocking…';
+    const raw=await unwrapAny(VAULT,p);if(!raw){$('#lkgo').disabled=false;$('#lkgo').textContent='Unlock';$('#lkp').value='';$('.lks').textContent='Wrong passcode — try again';$('.lk').classList.add('shake');setTimeout(()=>$('.lk')&&$('.lk').classList.remove('shake'),500);return}
+    await unlockWith(raw)};
+  if($('#lkface'))$('#lkface').onclick=async()=>{try{const kek=await faceKEK(VAULT.face.cred,VAULT.face.salt);await unlockWith(await unseal(kek,VAULT.face,'cultivate-dek'))}catch(e){$('.lks').textContent=e.message&&e.message.includes('Face ID')?e.message:'Face ID didn’t work — use your passcode'}};
+  $('#lkrec').onclick=showRecoveryUnlock;
+  maybeApply();
+}
+function showRecoveryUnlock(){
+  lockShell(`${lockHead('Recovery key','Enter the recovery key you saved when you set up Cultivate.')}<form id="rkf"><input id="rkin" class="lkin" autocapitalize="characters" autocomplete="off" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" aria-label="Recovery key"><button class="tbtn wide">Unlock</button></form><button class="lkl" id="rkback">Back</button><button class="lkl danger" id="rkerase">Erase everything and start over</button>`);
+  $('#rkf').onsubmit=async e=>{e.preventDefault();let raw=null;try{raw=await unwrapWith(VAULT.rec,normRec($('#rkin').value))}catch(err){}
+    if(!raw){$('.lks').textContent='That recovery key didn’t work.';return}
+    setNewPasscode(raw)};
+  $('#rkback').onclick=()=>showLock();
+  $('#rkerase').onclick=async()=>{if(!confirm('Erase all Cultivate data on this iPhone? Without your passcode or recovery key it can’t be decrypted anyway. Backup files you exported are not affected.'))return;if(prompt('Type ERASE to confirm')!=='ERASE')return;await eraseEverything();showWelcome()};
+}
+function setNewPasscode(raw,after){
+  lockShell(`${lockHead('Set a new passcode','At least 6 characters. You’ll use it to unlock Cultivate.')}<form id="npf"><input type="text" name="username" value="Cultivate" autocomplete="username" hidden><input id="np1" class="lkin" type="password" autocomplete="new-password" placeholder="New passcode"><input id="np2" class="lkin" type="password" autocomplete="new-password" placeholder="Confirm passcode"><button class="tbtn wide" id="npgo">Continue</button></form>`);
+  $('#np1').focus();
+  $('#npf').onsubmit=async e=>{e.preventDefault();const a=$('#np1').value,b=$('#np2').value;if(a.length<6){$('.lks').textContent='Use at least 6 characters.';return}if(a!==b){$('.lks').textContent='Passcodes didn’t match.';return}
+    $('#npgo').disabled=true;$('#npgo').textContent='Securing…';VAULT.pass=await wrapPass(raw,a);await storeVault();if(after)await after(raw);else await unlockWith(raw)}}
+async function eraseEverything(){try{[KEY,VKEY,LEGACY_KEY,'cultivate.ui','cultivate.updatedFrom'].forEach(k=>localStorage.removeItem(k))}catch(e){}
+  try{if(IDB.db){(await IDB.db).close();IDB.db=null}}catch(e){}
+  await new Promise(r=>{const q=indexedDB.deleteDatabase('cultivate');q.onsuccess=q.onerror=q.onblocked=()=>r()});VAULT=null;DEK=null;DB=null}
+function showWelcome(){
+  lockShell(`${lockHead('Welcome to Cultivate','Track every grow, batch and harvest. Your data is encrypted and stays on this iPhone.')}
+   <button class="tbtn wide" id="wlnew">Get started</button><button class="lkl" id="wlrest">Restore from a backup file</button>`);
+  $('#wlnew').onclick=()=>{lockShell(`${lockHead('Create a passcode','You’ll use it to unlock Cultivate. At least 6 characters — iPhone can save it in Passwords.')}<form id="npf"><input type="text" name="username" value="Cultivate" autocomplete="username" hidden><input id="np1" class="lkin" type="password" autocomplete="new-password" placeholder="Passcode"><input id="np2" class="lkin" type="password" autocomplete="new-password" placeholder="Confirm passcode"><button class="tbtn wide" id="npgo">Continue</button></form>`);
+    $('#np1').focus();
+    $('#npf').onsubmit=async e=>{e.preventDefault();const a=$('#np1').value,b=$('#np2').value;if(a.length<6){$('.lks').textContent='Use at least 6 characters.';return}if(a!==b){$('.lks').textContent='Passcodes didn’t match.';return}
+      $('#npgo').disabled=true;$('#npgo').textContent='Encrypting…';
+      const raw=rand(32),rk=newRecoveryKey();VAULT={v:1,id:uid(),created:new Date().toISOString(),pass:await wrapPass(raw,a),rec:await wrapRec(raw,rk)};await storeVault();
+      showRecoveryOnboard(raw,rk)}};
+  $('#wlrest').onclick=()=>{$('#imp').dataset.mode='welcome';$('#imp').click()};
+}
+function showRecoveryOnboard(raw,rk){
+  lockShell(`${lockHead('Save your recovery key','If you ever forget your passcode, this is the only other way to unlock your data. Save it in Passwords or Notes.')}<div class="rkey big" id="rkey">${rkHTML(rk)}</div>
+   <div class="lkrow"><button class="lkb" id="rkcopy">${icon('copy',20)}<span>Copy</span></button>${navigator.share?`<button class="lkb" id="rkshare">${icon('share',20)}<span>Share</span></button>`:''}</div>
+   <label class="lkchk"><input type="checkbox" id="rksaved"> I saved my recovery key</label><button class="tbtn wide" id="rkdone" disabled>Continue</button>`);
+  $('#rkcopy').onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(rk).then(()=>toast('Copied'),()=>toast('Couldn’t copy — write it down'));
+  if($('#rkshare'))$('#rkshare').onclick=()=>navigator.share({text:'Cultivate recovery key: '+rk}).catch(()=>{});
+  $('#rksaved').onchange=e=>{$('#rkdone').disabled=!e.target.checked};
+  $('#rkdone').onclick=()=>unlockWith(raw,true)}
+let unlocking=false;
+async function unlockWith(raw,firstRun){if(unlocking)return;unlocking=true;
+  try{DEK=await importDEK(raw);raw.fill(0);
+    const {d,src}=await loadData();
+    const needsMig=(+d.v||1)<SCHEMA&&src!=='new';
+    DB=d;if(needsMig){normalize(DB);await snapshot('pre-migration')}
+    DB=migrate(DB);save();await flushSave();
+    if(src==='legacy'||firstRun)await purgePlaintext();
+    render();hideLock();
+    if(src==='mirror'||src==='snapshot')toast('🛟 Main storage was empty or damaged — recovered your data from the backup copy on this iPhone.',10000);
+    else if(firstRun&&hasWebAuthn())setTimeout(()=>{if(DEK&&!VAULT.face)actionSheet('Unlock with Face ID?',[{label:'Turn on Face ID',fn:()=>enableFaceId().catch(e=>toast(esc(e.message),7000))}])},600);
+    if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+    afterUpdateNotice();dailySnapshot();
+  }catch(e){console.error(e);window.__rescue&&window.__rescue('Unlocked, but the app failed to load: '+(e.message||e),true)}
+  finally{unlocking=false}}
+async function lock(){if(!DEK)return;await flushSave();DB=null;DEK=null;sheetClose();closeAS();$('#view').innerHTML='';$('#navL').innerHTML=$('#navR').innerHTML='';showLock()}
+let hiddenAt=0;
+document.addEventListener('visibilitychange',()=>{
+  if(document.visibilityState==='hidden'){hiddenAt=Date.now();if(DEK){flushSave();if(+S().lockAfter===0)lock()}}
+  else if(DEK&&hiddenAt&&Date.now()-hiddenAt>=(+S().lockAfter)*60000)lock()});
+
+/* ---------- encrypted backup files ---------- */
 function download(name,text,type){
   const blob=new Blob([text],{type}),file=new File([blob],name,{type});
   if(navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({files:[file],title:name}).then(()=>true).catch(()=>false);
   const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();return Promise.resolve(true)}
+async function backupFileText(){save();await flushSave();return JSON.stringify({format:'cultivate-encrypted-backup',v:1,app:'Cultivate',version:APP_VERSION,created:new Date().toISOString(),vault:{v:VAULT.v,id:VAULT.id,pass:VAULT.pass,rec:VAULT.rec},data:JSON.parse(await encryptData(DB))})}
+async function readBackupFile(text){ // returns {data, vault, raw?} ; asks for the backup's passcode if needed
+  const j=JSON.parse(text);
+  if(j&&j.format==='cultivate-encrypted-backup'){
+    if(DEK){const d=await decryptData(j.data);if(d)return{data:d}}
+    for(let tries=0;tries<3;tries++){const p=await askSecretAnywhere(tries?'Wrong — try again':'Passcode for this backup','Enter the passcode (or recovery key) you had when this backup was made.');if(!p)return null;
+      const raw=await unwrapAny(j.vault,p);if(raw){const d=await decryptData(j.data,await importDEK(raw));if(d)return{data:d,vault:j.vault,raw}}}
+    throw new Error('Couldn’t open that backup')}
+  const d=validData(j)?j:(j&&validData(j.data)?j.data:null);if(d)return{data:d,plain:true};throw new Error('That file isn’t a Cultivate backup')}
+function askSecretAnywhere(h,p){if(DEK)return askSecret('Backup Passcode','Passcode',p);
+  return new Promise(res=>{lockShell(`${lockHead(h,p)}<form id="bkf"><input id="bkin" class="lkin" type="password" placeholder="Passcode or recovery key"><button class="tbtn wide">Open backup</button></form><button class="lkl" id="bkx">Cancel</button>`);
+    $('#bkf').onsubmit=e=>{e.preventDefault();res($('#bkin').value)};$('#bkx').onclick=()=>res(null)})}
 const DO={
-  export:()=>download(`cultivate-backup-${today()}.json`,JSON.stringify(DB),'application/json').then(ok=>{if(ok){S().lastBackup=today();save();render();refreshSheet()}}),
+  export:async()=>{const ok=await download(`cultivate-backup-${today()}.json`,await backupFileText(),'application/json');if(ok){S().lastBackup=today();save();render();refreshSheet()}},
   csv:()=>{const rows=[['date','species','tub','flush','wet_g','dry_g','notes'],...DB.harvests.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(h=>[h.date,sp(h.speciesId),nm('tubs',h.tubId),h.flush??'',h.wet??'',h.dry??'',h.notes||''])];
     download(`cultivate-harvests-${today()}.csv`,rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n'),'text/csv')},
-  import:()=>$('#imp').click(),
+  import:()=>{$('#imp').dataset.mode='replace';$('#imp').click()},
   wipe:()=>{if(confirm('Erase ALL Cultivate data on this iPhone? A snapshot is kept so you can undo.')&&prompt('Type ERASE to confirm')==='ERASE'){replaceData(seed(),'pre-wipe').then(()=>{sheetClose();toast('Erased. Undo from Settings → Snapshots.')})}},
-  snapnow:async()=>{toast((await snapshot('manual'))?'📸 Snapshot saved on this iPhone':'Snapshot failed');refreshSheet()},
-  hostnow:async()=>{toast('Backing up to your PC…',0);toast((await hostBackup(true))?'✅ Backed up to your PC':'PC not reachable — try again at home.');refreshSheet()}
+  snapnow:async()=>{toast((await snapshot('manual'))?'📸 Encrypted snapshot saved':'Snapshot failed');refreshSheet()}
 };
-$('#imp').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!validData(d)&&!(d&&validData(d.data)))throw 0;if(confirm('Replace everything on this iPhone with this backup? (A snapshot of your current data is saved first.)')){replaceData(d.data&&validData(d.data)?d.data:d,'pre-import').then(()=>{sheetClose();toast('✅ Restored from file')})}}catch(err){toast('That file doesn’t look like a Cultivate backup.')}e.target.value=''};r.readAsText(f)});
+$('#imp').addEventListener('change',e=>{const f=e.target.files[0],mode=e.target.dataset.mode;if(!f)return;const r=new FileReader();
+  r.onload=async()=>{e.target.value='';try{
+    if(mode==='welcome'){const b=await readBackupFile(String(r.result));if(!b){showWelcome();return}
+      if(b.plain){toast('That’s an old unencrypted backup — set a passcode first, then restore it from Settings.',8000);showWelcome();return}
+      VAULT={v:1,id:b.vault.id||uid(),created:new Date().toISOString(),pass:b.vault.pass,rec:b.vault.rec};await storeVault();
+      DEK=await importDEK(b.raw);DB=migrate(b.data);save();await flushSave();DEK=null;DB=null;await unlockWith(b.raw);toast('✅ Restored. Unlock with that backup’s passcode from now on.',8000);return}
+    const b=await readBackupFile(String(r.result));if(!b)return;
+    if(confirm('Replace everything on this iPhone with this backup? (A snapshot of your current data is saved first.)')){await replaceData(b.data,'pre-import');b.raw&&b.raw.fill(0);sheetClose();toast('✅ Restored from file')}}
+  catch(err){toast(esc(err.message||'That file doesn’t look like a Cultivate backup.'),6000);if(mode==='welcome')showWelcome()}};r.readAsText(f)});
 
 /* ---------- global input ---------- */
 function quickLog(b){const[c,id]=b.dataset.quick.split(':'),x=find(c,id),inp=$('#q_'+id),v=inp.value.trim();if(v===''){inp.focus();return}
   const pct=Math.max(0,Math.min(100,Number(v)));DB.journal.push({id:uid(),ref:id,refCol:c,t:Date.now(),date:today(),pct,note:''});
   if(c==='spawn'&&pct>=100&&(x.status||'Colonizing')==='Colonizing')x.status='Fully colonized';inp.blur();changed();toast(`${esc(title(c,x))}: ${pct}% logged`)}
 document.addEventListener('click',e=>{
+  if(!DB)return;
   const q=e.target.closest('[data-quick]');if(q){quickLog(q);return}
-  if(e.target.closest('input,select,textarea'))return;
+  if(e.target.closest('input,select,textarea,#lock'))return;
   const t=e.target.closest('[data-fn],[data-tab]');if(!t)return;
   if(t.dataset.tab){if(UI.tab===t.dataset.tab){scrollTo({top:0,behavior:'smooth'})}else go(t.dataset.tab);return}
   const f=FN.get(+t.dataset.fn);if(f){e.preventDefault();f(e)}
 });
-document.addEventListener('change',e=>{const d=e.target.dataset||{};
-  if(d.set){const v=Number(e.target.value);if(!Number.isNaN(v)){S()[d.set]=v;save();render()}}
-  if(d.toggle){S()[d.toggle]=e.target.checked;save();toast(e.target.checked?'PC backups on':'PC backups off')}});
+document.addEventListener('change',e=>{const d=e.target.dataset||{};if(!DB)return;
+  if(d.set){const v=Number(e.target.value);if(!Number.isNaN(v)){S()[d.set]=v;save();render()}}});
 document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id&&e.target.id.startsWith('q_')){e.preventDefault();e.target.nextElementSibling.click()}if(e.key==='Escape'){closeAS();sheetClose()}});
 /* ---------- toast ---------- */
 let toastT;function toast(msg,ms=4500){const t=$('#toast');t.innerHTML=msg;t.className='show';clearTimeout(toastT);if(ms)toastT=setTimeout(()=>t.className='',ms)}
-$('#toast').addEventListener('click',()=>$('#toast').className='');
 
-/* ---------- self-update ---------- */
+/* ---------- self-update (installs only at the lock screen, so it never interrupts you) ---------- */
 const canSW=()=>'serviceWorker'in navigator&&(location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname));
-let REG=null,applying=false,reloading=false,SWSTATE=null,lastCheck=null;
+let REG=null,applying=false,reloading=false,SWSTATE=null,lastCheck=null,updateNoted=false;
 function swPost(msg){const c=navigator.serviceWorker&&navigator.serviceWorker.controller;if(c)c.postMessage(msg)}
 async function setupSW(){
   if(!canSW())return;
@@ -893,25 +1078,26 @@ async function setupSW(){
 }
 function onSWState(){
   if(SWSTATE&&SWSTATE.rolledBack&&!SWSTATE.rollbackAck){toast(`⚠️ Update v${esc(SWSTATE.rolledBack)} failed to start, so Cultivate went back to v${esc(APP_VERSION)}. Your data is safe.`,10000);swPost({type:'ackRollback'})}
-  settingsAsync();
+  if(DB)settingsAsync();
 }
-function maybeApply(){if(REG&&REG.waiting&&navigator.serviceWorker.controller)applyUpdate()}
-const busy=()=>STACK.length>0||$('#as').classList.contains('on')||(document.activeElement&&document.activeElement.matches('input,textarea,select'));
+function maybeApply(){if(!(REG&&REG.waiting&&navigator.serviceWorker.controller))return;
+  if(!DEK)return applyUpdate();
+  if(!updateNoted){updateNoted=true;toast('⬇️ Update ready — it installs the next time Cultivate locks.',6000)}}
+const busy=()=>!!DEK;
 async function applyUpdate(){
-  if(applying)return;
-  if(busy()){setTimeout(applyUpdate,3000);return} // never interrupt you mid-entry
-  applying=true;toast('⬇️ Installing update… (backing up first)',0);
-  await snapshot('pre-update');await mirrorNow();await hostBackup(true);
+  if(applying||DEK)return;applying=true;
+  await snapshot('pre-update'); // copies the encrypted data; no key needed
   try{localStorage.setItem('cultivate.updatedFrom',APP_VERSION)}catch(e){}
   const w=REG.waiting;if(!w){applying=false;return}
+  const s=$('.lks');if(s)s.textContent='Installing update…';
   w.postMessage({type:'skipWaiting'});
   setTimeout(()=>{if(!reloading){reloading=true;location.reload()}},6000);
 }
 async function checkUpdates(manual){
   if(!REG){if(manual)toast(canSW()?'Updates not ready yet — try again in a moment.':'Updates need the installed app (https).');return}
-  try{await withTimeout(REG.update(),15000);lastCheck=Date.now()}catch(e){if(manual)toast('Couldn’t reach your PC — you’re away from home or it’s off. The app works fine without it.');return}
-  if(manual){if(REG.installing||REG.waiting)toast('⬇️ Update found — installing…',0);else toast(`✅ You’re on the latest version (v${APP_VERSION})`)}
-  maybeApply();settingsAsync();
+  try{await withTimeout(REG.update(),15000);lastCheck=Date.now()}catch(e){if(manual)toast('You’re offline — Cultivate works fine without a connection.');return}
+  if(manual){if(REG.installing||REG.waiting){updateNoted=true;toast('⬇️ Update downloaded — it installs the next time Cultivate locks.',6000)}else toast(`✅ You’re on the latest version (v${APP_VERSION})`)}
+  maybeApply();if(DB)settingsAsync();
 }
 async function afterUpdateNotice(){
   let from=null;try{from=localStorage.getItem('cultivate.updatedFrom');localStorage.removeItem('cultivate.updatedFrom')}catch(e){}
@@ -919,7 +1105,6 @@ async function afterUpdateNotice(){
   let notes='';try{const v=await (await fetch('version.json')).json();if(v.version===APP_VERSION&&v.notes)notes='<br><small>'+esc(v.notes)+'</small>'}catch(e){}
   toast(`✅ Updated to v${esc(APP_VERSION)}${notes}`,9000);
 }
-
 
 /* ---------- starter data ---------- */
 function seed(){
@@ -945,17 +1130,10 @@ function seed(){
 
 /* ---------- boot ---------- */
 (async function boot(){
-  const {d,src}=await loadData();
-  const needsMig=(+d.v||1)<SCHEMA&&src!=='new';
-  DB=d;if(needsMig){normalize(DB);await snapshot('pre-migration')}
-  DB=migrate(DB);save();
-  render();
-  window.__booted=true;
-  if(src==='mirror'||src==='snapshot')toast('🛟 Main storage was empty or damaged — recovered your data from the backup copy on this iPhone.',10000);
-  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-  await mirrorNow();
-  setupSW();afterUpdateNotice();
-  dailySnapshot().then(()=>hostBackup(false));
+  VAULT=await loadVault();
+  if(VAULT)showLock();else showWelcome();
+  window.__booted=true;   // code is healthy; app data stays locked until you unlock
+  setupSW();
 })();
 </script>
 </body>

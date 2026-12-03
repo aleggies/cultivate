@@ -12,7 +12,7 @@ The server and the phone both refuse a release whose files don't match these has
 import base64, datetime, hashlib, json, pathlib, re, sys
 
 ROOT = pathlib.Path(__file__).resolve().parent.parent
-APP = ROOT / "app"
+APP = ROOT / "docs"
 SHIP = ["index.html", "sw.js", "manifest.webmanifest", "icon-192.png", "icon-512.png"]
 
 
@@ -30,7 +30,7 @@ def file_bytes(name):
     b = APP / (name + ".b64")
     if b.exists():
         return base64.b64decode(b.read_text().strip(), validate=True)
-    sys.exit(f"missing app/{name}")
+    sys.exit(f"missing docs/{name}")
 
 
 def manifest(version, notes):
