@@ -1,0 +1,12 @@
+{
+  "version": "1.1.0",
+  "released": "2026-12-03T13:39:05+00:00",
+  "notes": "Cultivate: iOS-style app, Substrate tab, past grows, PC server, verified self-updates, 4-layer backups",
+  "files": {
+    "index.html": "be76cec5925f7c28f08922d4d0cbf92fb74ce10c56e2167ca6d1f7995dc6f41b",
+    "sw.js": "c58c7a3ac51d50d8db346caf4eebb28df77d00e3554e74edc8cab8c44e9ff911",
+    "manifest.webmanifest": "626300a12b463b4a88859c99d871af57d07c7eec0ca5a578552f64f26b118878",
+    "icon-192.png": "54a406c991bd7675bfe3daa236caa9e341f13c70dc6e84fdf0ee3776917107e4",
+    "icon-512.png": "0580fb6c58676f123db5f56c62e07ece4517c2958d5fd0abcfaa0e440a179dc3"
+  }
+}

@@ -1,0 +1,962 @@
+<!DOCTYPE html>
+<html lang="en">
+<head>
+<meta charset="utf-8">
+<meta name="viewport" content="width=device-width,initial-scale=1,viewport-fit=cover">
+<meta name="color-scheme" content="light dark">
+<meta name="theme-color" media="(prefers-color-scheme: light)" content="#F2F2F7">
+<meta name="theme-color" media="(prefers-color-scheme: dark)" content="#000000">
+<meta name="apple-mobile-web-app-capable" content="yes">
+<meta name="mobile-web-app-capable" content="yes">
+<meta name="apple-mobile-web-app-status-bar-style" content="default">
+<meta name="apple-mobile-web-app-title" content="Cultivate">
+<link rel="manifest" href="manifest.webmanifest">
+<link rel="apple-touch-icon" href="icon-192.png">
+<link rel="icon" href="icon-192.png">
+<title>Cultivate</title>
+<style>
+:root{--bg:#F2F2F7;--card:#FFFFFF;--sheet:#F2F2F7;--fill:rgba(118,118,128,.12);--fill2:rgba(120,120,128,.16);--tx:#000;--mu:rgba(60,60,67,.6);--mu2:rgba(60,60,67,.3);--sep:rgba(60,60,67,.29);
+--tint:#248A3D;--tintf:#34C759;--blue:#007AFF;--org:#C93400;--orgf:#FF9500;--red:#FF3B30;--bar:rgba(249,249,249,.86);--segon:#FFFFFF;--ov:rgba(0,0,0,.35)}
+@media(prefers-color-scheme:dark){:root{--bg:#000;--card:#1C1C1E;--sheet:#1C1C1E;--fill:rgba(118,118,128,.24);--fill2:rgba(120,120,128,.36);--tx:#FFF;--mu:rgba(235,235,245,.6);--mu2:rgba(235,235,245,.3);--sep:rgba(84,84,88,.65);
+--tint:#30D158;--tintf:#30D158;--blue:#0A84FF;--org:#FF9F0A;--orgf:#FF9F0A;--red:#FF453A;--bar:rgba(30,30,30,.86);--segon:#636366;--ov:rgba(0,0,0,.55)}
+#sheet .grp,#sheet .mt,#sheet .card,#sheet .ab,#sheet .qa button{background:#2C2C2E}}
+*{box-sizing:border-box;-webkit-tap-highlight-color:transparent}
+html{background:var(--bg)}
+body{margin:0;background:var(--bg);color:var(--tx);font:17px/1.29 -apple-system,BlinkMacSystemFont,"SF Pro Text","Segoe UI",Roboto,Helvetica,Arial,sans-serif;letter-spacing:-.41px;-webkit-font-smoothing:antialiased;-webkit-text-size-adjust:100%}
+button{font:inherit;letter-spacing:inherit;cursor:pointer;color:inherit}
+.ic{display:block;flex:none}
+/* nav */
+#nav{position:fixed;top:0;left:0;right:0;z-index:10;height:calc(44px + env(safe-area-inset-top));padding:env(safe-area-inset-top) 12px 0;display:flex;align-items:center;justify-content:space-between;transition:background .2s,border-color .2s;border-bottom:.5px solid transparent}
+#nav.solid{background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-bottom-color:var(--sep)}
+#nav .ct{position:absolute;left:90px;right:90px;bottom:12px;text-align:center;font-weight:600;opacity:0;transition:opacity .2s;pointer-events:none;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+#nav.solid .ct{opacity:1}
+.nside{display:flex;gap:10px;align-items:center;min-width:34px}
+.nbtn{width:34px;height:34px;border-radius:50%;background:var(--fill);color:var(--tint);border:0;display:grid;place-items:center;padding:0}
+main{padding:calc(48px + env(safe-area-inset-top)) 16px calc(96px + env(safe-area-inset-bottom));max-width:700px;margin:0 auto}
+.lt{font-size:34px;line-height:41px;font-weight:700;letter-spacing:.37px;margin:0}
+.lsub{color:var(--mu);font-size:15px;font-weight:500;margin:2px 0 16px;letter-spacing:-.24px}
+/* segmented */
+.seg{display:flex;background:var(--fill);border-radius:9px;padding:2px;margin:10px 0 22px}
+.seg button{flex:1;border:0;background:transparent;font-size:13px;font-weight:500;padding:6px 4px;border-radius:7px;letter-spacing:-.08px}
+.seg button.on{background:var(--segon);box-shadow:0 3px 8px rgba(0,0,0,.12),0 3px 1px rgba(0,0,0,.04);font-weight:600}
+/* groups & rows */
+.sec{margin-bottom:30px}
+.sh{display:flex;justify-content:space-between;align-items:flex-end;font-size:13px;color:var(--mu);text-transform:uppercase;padding:0 16px 7px;letter-spacing:-.08px}
+.sh.big{text-transform:none;font-size:20px;font-weight:700;color:var(--tx);padding:0 4px 8px;letter-spacing:.38px}
+.sf{font-size:13px;color:var(--mu);padding:7px 16px 0;letter-spacing:-.08px}
+.ib{border:0;background:none;color:var(--tint);padding:0;display:inline-flex}
+.grp{background:var(--card);border-radius:12px;overflow:hidden}
+.row{display:flex;align-items:center;gap:12px;padding:10px 16px;min-height:44px;position:relative;cursor:pointer}
+.row:active{background:var(--fill)}
+.row+.row::before{content:'';position:absolute;top:0;right:0;left:16px;border-top:.5px solid var(--sep)}
+.row.wi+.row.wi::before{left:58px}
+.tile{display:grid;place-items:center;color:#fff;flex:none}
+.rt{flex:1;min-width:0}
+.t1{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.t2{font-size:13px;color:var(--mu);margin-top:2px;letter-spacing:-.08px;line-height:1.35}
+.rv{color:var(--mu);flex:none;text-align:right;display:flex;align-items:center;gap:8px}
+.chev{color:var(--mu2);flex:none;display:inline-flex}
+.row.btn .t1{color:var(--tint)}.row.danger .t1{color:var(--red)}
+.row.btn,.row.danger{justify-content:center}
+.pre{white-space:pre-wrap;word-break:break-word}
+.pill{font-size:12px;font-weight:600;padding:3px 8px;border-radius:999px;white-space:nowrap;letter-spacing:0}
+.pill.g{background:rgba(52,199,89,.16);color:var(--tint)}.pill.b{background:rgba(0,122,255,.13);color:var(--blue)}.pill.o{background:rgba(255,149,0,.16);color:var(--org)}.pill.r{background:rgba(255,59,48,.14);color:var(--red)}.pill.n{background:var(--fill);color:var(--mu)}
+.pb{height:4px;background:var(--fill);border-radius:2px;margin-top:7px;overflow:hidden}.pb i{display:block;height:100%;background:var(--tintf);border-radius:2px}
+.ok{color:var(--tint)}.warn{color:var(--org)}
+/* metric tiles */
+.mts{display:grid;grid-template-columns:1fr 1fr;gap:10px;margin-bottom:30px}
+.mt{background:var(--card);border-radius:12px;padding:10px 12px 11px;cursor:pointer;min-width:0}
+.mt:active{opacity:.7}
+.mh{display:flex;align-items:center;gap:5px;font-size:15px;font-weight:600;letter-spacing:-.24px}
+.mh span{white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mv{font-size:26px;font-weight:700;margin-top:8px;letter-spacing:.3px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.mv small{font-size:15px;color:var(--mu);font-weight:600;letter-spacing:-.2px}
+.ms{font-size:13px;color:var(--mu);letter-spacing:-.08px;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+/* quick actions & detail actions */
+.qa{display:grid;grid-template-columns:repeat(3,1fr);gap:10px}
+.qa button{background:var(--card);border:0;border-radius:12px;padding:14px 4px 12px;display:flex;flex-direction:column;align-items:center;gap:8px;font-size:13px;font-weight:500;letter-spacing:-.08px}
+.qa button:active,.ab:active{opacity:.6}
+.acts{display:grid;grid-template-columns:repeat(auto-fit,minmax(90px,1fr));gap:10px;margin-bottom:30px}
+.ab{background:var(--card);border:0;border-radius:12px;padding:12px 4px 10px;color:var(--tint);display:flex;flex-direction:column;align-items:center;gap:6px;font-size:13px;font-weight:600;letter-spacing:-.08px}
+.card{background:var(--card);border-radius:12px;padding:12px 14px;margin-bottom:30px;cursor:pointer}
+.ch{display:flex;justify-content:space-between;font-size:15px;font-weight:600;margin-bottom:6px}.ch .mu{color:var(--mu);font-weight:500}
+.chart{width:100%;height:auto;display:block}
+/* tab bar */
+#tabs{position:fixed;bottom:0;left:0;right:0;z-index:10;display:flex;background:var(--bar);-webkit-backdrop-filter:saturate(180%) blur(20px);backdrop-filter:saturate(180%) blur(20px);border-top:.5px solid var(--sep);padding:7px 0 max(env(safe-area-inset-bottom),10px)}
+#tabs button{flex:1;border:0;background:none;color:var(--mu);display:flex;flex-direction:column;align-items:center;gap:3px;font-size:10px;font-weight:500;letter-spacing:.1px;padding:0}
+#tabs button.on{color:var(--tint)}
+/* sheet */
+#ov,#asov{position:fixed;inset:0;background:var(--ov);opacity:0;pointer-events:none;transition:opacity .3s}
+#ov{z-index:40}#asov{z-index:55}
+#ov.on,#asov.on{opacity:1;pointer-events:auto}
+#sheet{position:fixed;left:0;right:0;bottom:0;top:calc(env(safe-area-inset-top) + 12px);background:var(--sheet);border-radius:12px 12px 0 0;z-index:41;transform:translateY(105%);visibility:hidden;transition:transform .35s cubic-bezier(.2,.9,.25,1),visibility 0s linear .35s;display:flex;flex-direction:column;max-width:700px;margin:0 auto;box-shadow:0 -1px 20px rgba(0,0,0,.12)}
+#sheet.on{transform:none;visibility:visible;transition:transform .35s cubic-bezier(.2,.9,.25,1),visibility 0s}
+.grab{width:36px;height:5px;border-radius:3px;background:var(--mu2);margin:6px auto 0;flex:none}
+.snav{display:flex;align-items:center;justify-content:space-between;padding:2px 6px 4px;min-height:44px;position:relative;flex:none;touch-action:none}
+.snav .nt{position:absolute;left:96px;right:96px;text-align:center;font-weight:600;white-space:nowrap;overflow:hidden;text-overflow:ellipsis;pointer-events:none}
+.nb{background:none;border:0;color:var(--tint);padding:8px 10px;min-width:70px;text-align:left;display:flex;align-items:center;gap:2px}
+.nb.r{justify-content:flex-end;font-weight:600}
+.sbody{overflow:auto;padding:10px 16px calc(40px + env(safe-area-inset-bottom));flex:1;-webkit-overflow-scrolling:touch;overscroll-behavior:contain}
+.hero{text-align:center;padding:2px 0 20px}
+.hb{border:0;background:none;padding:0;margin:0 auto 10px;display:block}
+.hero>.tile{margin:0 auto}
+.hero h2{font-size:22px;font-weight:700;margin:0;letter-spacing:.35px}
+.hero .hs{color:var(--mu);font-size:15px;margin-top:3px;letter-spacing:-.24px}
+.hp{margin-top:10px;display:flex;gap:8px;justify-content:center;align-items:center}
+.pbtn{border:0;background:var(--fill);border-radius:999px;padding:4px 6px 4px 4px;display:inline-flex;align-items:center;gap:4px}
+.pbtn.more{padding:5px 8px;color:var(--tint)}
+/* forms */
+.frow{display:flex;align-items:center;gap:10px;padding:0 16px;min-height:44px;position:relative}
+.frow+.frow::before,.fta+.frow::before,.frow+.fta::before,.fta+.fta::before{content:'';position:absolute;top:0;right:0;left:16px;border-top:.5px solid var(--sep)}
+.fta{position:relative}
+.frow>span:first-child{flex:none;max-width:58%;white-space:nowrap;overflow:hidden;text-overflow:ellipsis}
+.frow input,.frow select{flex:1;min-width:0;border:0;background:transparent;font:inherit;color:var(--mu);text-align:right;padding:11px 0;-webkit-appearance:none;appearance:none;outline:none;letter-spacing:-.41px}
+.frow select{text-align-last:right;direction:ltr}
+.frow input:focus{color:var(--tx)}
+.frow input[type=date]{min-height:44px;display:flex;justify-content:flex-end}
+.frow input::-webkit-date-and-time-value{text-align:right}
+.frow em{font-style:normal;color:var(--mu)}
+.fta{padding:10px 16px}.fta span{display:block;font-size:13px;color:var(--mu);margin-bottom:4px}
+.fta textarea{width:100%;border:0;background:transparent;font:inherit;color:var(--tx);resize:vertical;min-height:66px;outline:none;padding:0;letter-spacing:-.41px}
+.sw{-webkit-appearance:none;appearance:none;width:51px;height:31px;border-radius:16px;background:var(--fill2);position:relative;transition:background .2s;flex:none;margin:0;cursor:pointer}
+.sw::after{content:'';position:absolute;top:2px;left:2px;width:27px;height:27px;border-radius:50%;background:#fff;box-shadow:0 3px 8px rgba(0,0,0,.15),0 3px 1px rgba(0,0,0,.06);transition:left .2s}
+.sw:checked{background:var(--tintf)}.sw:checked::after{left:22px}
+/* action sheet */
+#as{position:fixed;left:8px;right:8px;bottom:calc(8px + env(safe-area-inset-bottom));z-index:60;transform:translateY(130%);visibility:hidden;transition:transform .3s cubic-bezier(.2,.9,.25,1),visibility 0s linear .3s;max-width:560px;margin:0 auto}
+#as.on{transform:none;visibility:visible;transition:transform .3s cubic-bezier(.2,.9,.25,1),visibility 0s}
+.asg{background:var(--bar);-webkit-backdrop-filter:blur(30px);backdrop-filter:blur(30px);border-radius:14px;overflow:hidden;margin-bottom:8px}
+.ah{padding:13px 16px;text-align:center;font-size:13px;color:var(--mu);font-weight:600}
+.asg button{display:block;width:100%;border:0;border-top:.5px solid var(--sep);background:transparent;padding:16px;font-size:20px;color:var(--blue);letter-spacing:.38px}
+.asg button:first-child{border-top:0}
+.asg button.dg{color:var(--red)}
+.asg .asc{font-weight:600;background:var(--card)}
+/* toast */
+#toast{position:fixed;top:calc(env(safe-area-inset-top) + 8px);left:10px;right:10px;max-width:520px;margin:0 auto;background:var(--bar);-webkit-backdrop-filter:blur(30px) saturate(180%);backdrop-filter:blur(30px) saturate(180%);border-radius:18px;padding:13px 16px;box-shadow:0 10px 40px rgba(0,0,0,.2);z-index:80;transform:translateY(-160%);transition:transform .4s cubic-bezier(.2,.9,.25,1);font-size:15px;letter-spacing:-.24px;pointer-events:none}
+#toast.show{transform:none}
+#toast small{color:var(--mu)}
+/* misc */
+.empty{text-align:center;color:var(--mu);padding:36px 24px 30px;font-size:15px}
+.empty .tile{margin:0 auto 14px}.empty h3{color:var(--tx);margin:0 0 6px;font-size:20px;font-weight:600}
+.tbtn{background:var(--tintf);color:#fff;border:0;border-radius:12px;padding:12px 22px;font-size:17px;font-weight:600;margin-top:16px}
+.qi{width:58px;border:0;background:var(--fill);border-radius:8px;padding:7px 4px;text-align:center;font:inherit;color:var(--tx);outline:none}
+.qb{border:0;background:var(--tintf);color:#fff;border-radius:999px;padding:6px 13px;font-weight:600;font-size:15px}
+.done{color:var(--tint)}
+.big{font-size:15px;line-height:1.45;letter-spacing:-.24px}
+</style>
+</head>
+<body>
+<header id="nav"><div class="nside" id="navL"></div><div class="ct" id="navT"></div><div class="nside" id="navR"></div></header>
+<main id="view"></main>
+<nav id="tabs"></nav>
+<div id="ov"></div><div id="sheet"></div>
+<div id="asov"></div><div id="as"></div>
+<input type="file" id="imp" accept="application/json,.json" hidden>
+<input type="file" id="impcsv" accept=".csv,text/csv" hidden>
+<div id="toast"></div>
+<script>
+/* Boot guard: runs before the app. If the app fails to start, show a rescue screen
+   that can always export raw data and roll back to the previous version. */
+window.__booted=false;
+(function(){
+  function rescue(msg){
+    if(window.__booted||document.getElementById('rescue'))return;
+    var d=document.createElement('div');d.id='rescue';
+    d.style.cssText='position:fixed;inset:0;z-index:99;background:var(--bg);color:var(--tx);padding:calc(env(safe-area-inset-top) + 24px) 20px 20px;font:16px/1.5 -apple-system,system-ui,sans-serif;overflow:auto';
+    d.innerHTML='<h2 style="margin:0 0 8px">Cultivate couldn’t start</h2><p>Your data is safe on this phone. Pick an option:</p>'+
+      '<p><button id="rb1" style="width:100%;padding:14px;border-radius:12px;border:0;background:var(--tintf);color:#fff;font:inherit;font-weight:600">↩︎ Go back to the previous version</button></p>'+
+      '<p><button id="rb2" style="width:100%;padding:14px;border-radius:12px;border:0;background:var(--card);color:var(--tint);font:inherit">💾 Export my data</button></p>'+
+      '<p><button id="rb3" style="width:100%;padding:14px;border-radius:12px;border:0;background:var(--card);color:var(--tint);font:inherit">Try again</button></p>'+
+      '<p style="color:var(--mu);font-size:13px">Error: '+String(msg).replace(/</g,'&lt;')+'</p>';
+    (document.body||document.documentElement).appendChild(d);
+    document.getElementById('rb1').onclick=function(){var c=navigator.serviceWorker&&navigator.serviceWorker.controller;if(!c){alert('No previous version stored on this phone.');return}
+      navigator.serviceWorker.addEventListener('message',function(e){if(e.data&&e.data.type==='rolledback'){e.data.ok?location.reload():alert('No previous version stored on this phone.')}});c.postMessage({type:'rollback'})};
+    document.getElementById('rb2').onclick=function(){var raw=localStorage.getItem('cultivate.v1')||'{}';var name='cultivate-rescue-'+Date.now()+'.json';
+      try{var f=new File([raw],name,{type:'application/json'});if(navigator.canShare&&navigator.canShare({files:[f]})){navigator.share({files:[f]});return}}catch(e){}
+      var a=document.createElement('a');a.href=URL.createObjectURL(new Blob([raw],{type:'application/json'}));a.download=name;a.click()};
+    document.getElementById('rb3').onclick=function(){location.reload()};
+  }
+  window.__rescue=rescue;
+  window.addEventListener('error',function(e){rescue(e.message||'script error')});
+  window.addEventListener('unhandledrejection',function(e){if(!window.__booted)rescue((e.reason&&e.reason.message)||'startup failed')});
+  setTimeout(function(){rescue('App did not finish starting')},8000);
+})();
+</script>
+<script>
+'use strict';
+/* ---------- helpers ---------- */
+const $=s=>document.querySelector(s), $$=s=>[...document.querySelectorAll(s)];
+const esc=s=>String(s??'').replace(/[&<>"']/g,c=>({'&':'&amp;','<':'&lt;','>':'&gt;','"':'&quot;',"'":'&#39;'}[c]));
+const uid=()=>Date.now().toString(36)+Math.random().toString(36).slice(2,7);
+const ymd=d=>d.getFullYear()+'-'+String(d.getMonth()+1).padStart(2,'0')+'-'+String(d.getDate()).padStart(2,'0');
+const today=()=>ymd(new Date());
+const pd=s=>{const[y,m,d]=s.split('-').map(Number);return new Date(y,m-1,d)};
+const daysBetween=(a,b)=>Math.round((pd(b)-pd(a))/864e5);
+const daysSince=s=>s?daysBetween(s,today()):null;
+const addDays=(s,n)=>{const d=pd(s);d.setDate(d.getDate()+n);return ymd(d)};
+const fmtDate=s=>s?pd(s).toLocaleDateString(undefined,{month:'short',day:'numeric',year:pd(s).getFullYear()!==new Date().getFullYear()?'numeric':undefined}):'';
+const rel=s=>{const n=daysBetween(today(),s);return n===0?'today':n===1?'tomorrow':n===-1?'yesterday':n>0?`in ${n} days`:`${-n} days ago`};
+const etaRel=s=>s<today()?'due now':rel(s);
+const num=v=>Math.round((+v||0)*100)/100;
+const sum=(a,k)=>a.reduce((t,x)=>t+(+x[k]||0),0);
+const fmtG=g=>Math.abs(g)>=1000?num(g/1000)+' kg':Math.round(g*10)/10+' g';
+const plural=(n,w,p)=>`${n} ${n===1?w:(p||w+'s')}`;
+const fmtAmt=n=>n>=100?Math.round(n):n>=10?Math.round(n*10)/10:Math.round(n*100)/100;
+
+const APP_VERSION='1.1.0'; // stamped by tools/release.py
+const SCHEMA=3;            // bump + add a MIGRATIONS step when the data shape changes (additive only)
+const KEY='cultivate.v1';
+const COLS=['species','supplies','equipment','recipes','substrates','plates','spawn','tubs','harvests','stocklog','journal'];
+function normalize(d){COLS.forEach(c=>d[c]=Array.isArray(d[c])?d[c]:[]);d.settings=Object.assign({shakeAt:30,pastWarn:3,lastBackup:null,hostBackup:true,lastHostBackup:null,lastSnapshot:null},d.settings||{});return d}
+const MIGRATIONS={1:d=>d /* v1 -> v2: new settings fields, filled in by normalize() */,2:d=>{(d.tubs||[]).forEach(t=>{if(!t.container)t.container='Monotub'});return d}};
+function migrate(d){normalize(d);let v=+d.v||1;if(v>SCHEMA)return d;while(v<SCHEMA){d=(MIGRATIONS[v]||(x=>x))(d)||d;v++}d.v=SCHEMA;return normalize(d)}
+const validData=d=>!!(d&&typeof d==='object'&&!Array.isArray(d)&&COLS.some(c=>Array.isArray(d[c])));
+const parseData=raw=>{if(!raw)return null;try{const d=typeof raw==='string'?JSON.parse(raw):raw;return validData(d)?d:null}catch(e){return null}};
+const withTimeout=(p,ms)=>Promise.race([p,new Promise((_,r)=>setTimeout(()=>r(new Error('timeout')),ms))]);
+const safe=p=>withTimeout(p,4000).catch(e=>{console.warn(e);return null});
+
+/* IndexedDB: second copy of the data (mirror) + snapshots. Separate from localStorage on purpose. */
+const IDB={db:null,
+  open(){return this.db||(this.db=new Promise((res,rej)=>{const r=indexedDB.open('cultivate',1);r.onupgradeneeded=()=>{const db=r.result;if(!db.objectStoreNames.contains('kv'))db.createObjectStore('kv');if(!db.objectStoreNames.contains('snaps'))db.createObjectStore('snaps',{keyPath:'id'})};r.onsuccess=()=>res(r.result);r.onerror=()=>{this.db=null;rej(r.error)}}))},
+  async tx(store,mode,fn){const db=await this.open();return new Promise((res,rej)=>{const t=db.transaction(store,mode),req=fn(t.objectStore(store));t.oncomplete=()=>res(req?req.result:undefined);t.onerror=()=>rej(t.error);t.onabort=()=>rej(t.error)})},
+  get(k){return this.tx('kv','readonly',s=>s.get(k))},put(k,v){return this.tx('kv','readwrite',s=>s.put(v,k))},
+  snaps(){return this.tx('snaps','readonly',s=>s.getAll())},addSnap(x){return this.tx('snaps','readwrite',s=>s.put(x))},delSnap(id){return this.tx('snaps','readwrite',s=>s.delete(id))}};
+let mirrorT=null;
+function mirrorNow(){clearTimeout(mirrorT);mirrorT=null;return safe(IDB.put('db',JSON.stringify(DB)))}
+function save(){
+  try{localStorage.setItem(KEY,JSON.stringify(DB))}catch(e){toast('⚠️ Phone storage problem — your mirror copy is still saving. Export a backup soon.',8000)}
+  clearTimeout(mirrorT);mirrorT=setTimeout(mirrorNow,400);
+}
+document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='hidden'&&mirrorT)mirrorNow()});
+async function loadData(){
+  let raw=null;try{raw=localStorage.getItem(KEY)}catch(e){}
+  let d=parseData(raw);if(d)return{d,src:'local'};
+  if(raw)await safe(IDB.put('corrupt-'+Date.now(),raw)); // keep anything unreadable, never throw it away
+  d=parseData(await safe(IDB.get('db')));if(d)return{d,src:'mirror'};
+  const snaps=(await safe(IDB.snaps()))||[];snaps.sort((a,b)=>b.ts-a.ts);
+  const hasContent=x=>['harvests','journal','spawn','tubs','substrates'].some(k=>(x[k]||[]).length);
+  for(const s of snaps){d=parseData(s.data);if(d&&hasContent(d))return{d,src:'snapshot'}}
+  for(const s of snaps){d=parseData(s.data);if(d)return{d,src:'snapshot'}}
+  return{d:seed(),src:'new'};
+}
+const SNAP_KEEP={daily:14,'pre-update':10,'pre-restore':5,'pre-import':5,'pre-wipe':5,'pre-migration':5,manual:20};
+const snapCounts=()=>`${DB.spawn.length} jars · ${DB.tubs.length} tubs · ${DB.harvests.length} harvests · ${DB.journal.length} log entries`;
+async function snapshot(reason){
+  try{await withTimeout(IDB.addSnap({id:Date.now()+'-'+reason,ts:Date.now(),reason,version:APP_VERSION,counts:snapCounts(),data:JSON.stringify(DB)}),5000);
+    const all=await IDB.snaps(),mine=all.filter(s=>s.reason===reason).sort((a,b)=>b.ts-a.ts);
+    for(const s of mine.slice(SNAP_KEEP[reason]||10))await IDB.delSnap(s.id);return true}catch(e){console.warn('snapshot failed',e);return false}
+}
+async function dailySnapshot(){if(S().lastSnapshot===today())return;if(await snapshot('daily')){S().lastSnapshot=today();save()}}
+function fetchT(url,opt={},ms=8000){const c=new AbortController(),t=setTimeout(()=>c.abort(),ms);return fetch(url,{...opt,signal:c.signal,cache:'no-store'}).finally(()=>clearTimeout(t))}
+async function hostBackup(force){
+  if(S().hostBackup===false)return false;if(!force&&S().lastHostBackup===today())return false;
+  try{const r=await fetchT('api/backup',{method:'POST',headers:{'Content-Type':'application/json','X-Cultivate':'1'},body:JSON.stringify({app:APP_VERSION,data:DB})});
+    if(!r.ok)throw new Error('HTTP '+r.status);S().lastHostBackup=today();save();return true}catch(e){return false}
+}
+async function replaceData(d,reason){await snapshot(reason);DB=migrate(d);save();await mirrorNow();render()}
+
+let DB=null;
+
+
+/* ---------- icons (outline, 24px grid) ---------- */
+const P=d=>`<path d="${d}"/>`;
+const ICONS={
+ home:P('M3.5 10.5 12 3.5l8.5 7V20a1 1 0 0 1-1 1h-4.5v-6h-6v6H4.5a1 1 0 0 1-1-1z'),
+ mushroom:P('M3.5 12a8.5 7.5 0 0 1 17 0z')+P('M9.5 12v6.5a2.5 2.5 0 0 0 5 0V12'),
+ layers:P('M12 3.5 3 8l9 4.5L21 8z')+P('M3 12.2l9 4.5 9-4.5')+P('M3 16.4l9 4.6 9-4.6'),
+ box:P('M3.5 7.5 12 3.5l8.5 4v9L12 20.5l-8.5-4z')+P('M3.5 7.5 12 11.6l8.5-4.1')+P('M12 11.6v8.9'),
+ chart:P('M4 20.5h16')+P('M7 17v-5')+P('M12 17V6')+P('M17 17V9.5'),
+ jar:P('M8.5 3h7')+P('M7 6h10v13a2 2 0 0 1-2 2H9a2 2 0 0 1-2-2z')+P('M7 10h10'),
+ tub:P('M3.5 8h17l-1.7 10.3A2 2 0 0 1 16.8 20H7.2a2 2 0 0 1-2-1.7z')+P('M2.5 8h19')+P('M9 12.5h6'),
+ petri:'<circle cx="12" cy="12" r="8.5"/><circle cx="12" cy="12" r="5"/>'+P('M10.5 11h.01M13.5 13h.01'),
+ book:P('M5 5a2 2 0 0 1 2-2h12v15H7a2 2 0 0 0-2 2z')+P('M5 20a2 2 0 0 0 2 1h12v-3'),
+ flask:P('M9 3h6')+P('M10 3v6l-5.2 9.1A2 2 0 0 0 6.5 21h11a2 2 0 0 0 1.7-2.9L14 9V3')+P('M7.5 15h9'),
+ leaf:P('M5 19C5 10.5 10.5 5 20 4c-.5 9.5-6 15-15 15z')+P('M5 19l8-8'),
+ bottle:P('M10 2.5h4')+P('M10.5 2.5V6L8 9.5V20a1.5 1.5 0 0 0 1.5 1.5h5A1.5 1.5 0 0 0 16 20V9.5L13.5 6V2.5')+P('M8 13.5h8'),
+ wrench:P('M14.7 6.3a1 1 0 0 0 0 1.4l1.6 1.6a1 1 0 0 0 1.4 0l3.77-3.77a6 6 0 0 1-7.94 7.94l-6.91 6.91a2.12 2.12 0 0 1-3-3l6.91-6.91a6 6 0 0 1 7.94-7.94l-3.76 3.76z'),
+ scale:P('M12 4v16')+P('M7.5 20h9')+P('M5 7h14')+P('M5 7l-2.7 6a2.7 2.7 0 0 0 5.4 0z')+P('M19 7l-2.7 6a2.7 2.7 0 0 0 5.4 0z'),
+ basket:P('M3 10h18l-1.6 9.2a1.5 1.5 0 0 1-1.5 1.3H6.1a1.5 1.5 0 0 1-1.5-1.3z')+P('M7.5 10 11 4')+P('M16.5 10 13 4')+P('M9.5 14v3M14.5 14v3'),
+ plus:P('M12 5v14M5 12h14'),
+ chev:P('M9.5 6l6 6-6 6'),
+ back:P('M15 5l-7 7 7 7'),
+ info:'<circle cx="12" cy="12" r="9"/>'+P('M12 11v5.5M12 7.8v.2'),
+ more:'<circle cx="5.5" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="12" cy="12" r="1.4" fill="currentColor" stroke="none"/><circle cx="18.5" cy="12" r="1.4" fill="currentColor" stroke="none"/>',
+ check:P('M5 12.5l4.5 4.5L19 7'),
+ alert:P('M10.3 4.2 2.7 17.8a2 2 0 0 0 1.7 3h15.2a2 2 0 0 0 1.7-3L13.7 4.2a2 2 0 0 0-3.4 0z')+P('M12 9.5v4M12 17v.2'),
+ cal:'<rect x="4" y="5" width="16" height="16" rx="2.5"/>'+P('M4 10h16M8.5 3v4M15.5 3v4'),
+ gear:P('M12 15a3 3 0 1 0 0-6 3 3 0 0 0 0 6z')+P('M19.4 15a1.7 1.7 0 0 0 .3 1.8l.1.1a2 2 0 1 1-2.8 2.8l-.1-.1a1.7 1.7 0 0 0-1.8-.3 1.7 1.7 0 0 0-1 1.5V21a2 2 0 1 1-4 0v-.1a1.7 1.7 0 0 0-1.1-1.5 1.7 1.7 0 0 0-1.8.3l-.1.1a2 2 0 1 1-2.8-2.8l.1-.1a1.7 1.7 0 0 0 .3-1.8 1.7 1.7 0 0 0-1.5-1H3a2 2 0 1 1 0-4h.1a1.7 1.7 0 0 0 1.5-1.1 1.7 1.7 0 0 0-.3-1.8l-.1-.1a2 2 0 1 1 2.8-2.8l.1.1a1.7 1.7 0 0 0 1.8.3H9a1.7 1.7 0 0 0 1-1.5V3a2 2 0 1 1 4 0v.1a1.7 1.7 0 0 0 1 1.5 1.7 1.7 0 0 0 1.8-.3l.1-.1a2 2 0 1 1 2.8 2.8l-.1.1a1.7 1.7 0 0 0-.3 1.8V9a1.7 1.7 0 0 0 1.5 1H21a2 2 0 1 1 0 4h-.1a1.7 1.7 0 0 0-1.5 1z'),
+ shield:P('M12 3 4.5 6v5.5c0 4.6 3.2 8.2 7.5 9.5 4.3-1.3 7.5-4.9 7.5-9.5V6z')+P('M9 12l2 2 4-4'),
+ refresh:P('M20 12a8 8 0 1 1-2.6-5.9')+P('M20 4v5h-5'),
+ down:P('M12 4v11')+P('M7.5 10.5 12 15l4.5-4.5')+P('M5 20h14'),
+ up:P('M12 15V4')+P('M7.5 8.5 12 4l4.5 4.5')+P('M5 20h14'),
+ trash:P('M4 7h16')+P('M9.5 7V4.5h5V7')+P('M6 7l1 13h10l1-13'),
+ pencil:P('M4 20h4L19.5 8.5a2.1 2.1 0 0 0-3-3L5 17z')+P('M14.5 7.5l3 3'),
+ drop:P('M12 3.5c3.5 4.3 6 7.6 6 10.5a6 6 0 0 1-12 0c0-2.9 2.5-6.2 6-10.5z'),
+ flame:P('M12 3c.5 3.5 5 5 5 10a5 5 0 0 1-10 0c0-2.5 1.5-4 2.5-5.5.3 2 1.2 3 2.5 3.5-.5-3 0-5.5 0-8z'),
+ shake:P('M4 8h13l-3-3')+P('M20 16H7l3 3'),
+ history:P('M3.5 12a8.5 8.5 0 1 0 2.6-6.1')+P('M3 4v4.5h4.5')+P('M12 8v4.5l3 2'),
+ server:'<rect x="4" y="4" width="16" height="7" rx="1.5"/><rect x="4" y="13" width="16" height="7" rx="1.5"/>'+P('M7.5 7.5h.01M7.5 16.5h.01'),
+ copy:'<rect x="8" y="8" width="12" height="12" rx="2"/>'+P('M16 8V5.5A1.5 1.5 0 0 0 14.5 4h-9A1.5 1.5 0 0 0 4 5.5v9A1.5 1.5 0 0 0 5.5 16H8'),
+ sprout:P('M12 21v-9')+P('M12 12C12 8 9.5 6 5 6c0 4 2.5 6 7 6z')+P('M12 10c0-3.5 2.5-5.5 7-5.5 0 3.5-2.5 5.5-7 5.5z'),
+ calc:'<rect x="5" y="3" width="14" height="18" rx="2"/>'+P('M8.5 7h7M8.5 11h.01M12 11h.01M15.5 11h.01M8.5 14.5h.01M12 14.5h.01M15.5 14.5h.01M8.5 18h7'),
+ share:P('M12 3v12')+P('M8 7l4-4 4 4')+P('M7 10H5.5a1 1 0 0 0-1 1v9a1 1 0 0 0 1 1h13a1 1 0 0 0 1-1v-9a1 1 0 0 0-1-1H17'),
+ thermo:P('M10 13.5V5a2 2 0 0 1 4 0v8.5a4 4 0 1 1-4 0z'),
+ file:P('M14 3H7a2 2 0 0 0-2 2v14a2 2 0 0 0 2 2h10a2 2 0 0 0 2-2V8z')+P('M14 3v5h5'),
+ minus:P('M5 12h14'),
+ flag:P('M5 21V4')+P('M5 4h11l-2 4 2 4H5'),
+ pc:'<rect x="3" y="4" width="18" height="12" rx="1.5"/>'+P('M9 20h6M12 16v4')
+};
+const icon=(n,s=22,w=1.8)=>`<svg class="ic" viewBox="0 0 24 24" width="${s}" height="${s}" fill="none" stroke="currentColor" stroke-width="${w}" stroke-linecap="round" stroke-linejoin="round" aria-hidden="true">${ICONS[n]||''}</svg>`;
+const tile=(n,col,s=30)=>`<span class="tile" style="background:${col};width:${s}px;height:${s}px;border-radius:${Math.round(s*.225)}px">${icon(n,Math.round(s*.6),s>40?1.7:2)}</span>`;
+const C={orange:'#FF9500',green:'#34C759',purple:'#AF52DE',brown:'#A2845E',indigo:'#5856D6',mint:'#00C7BE',blue:'#007AFF',gray:'#8E8E93',pink:'#FF2D55',teal:'#30B0C7',red:'#FF3B30',yellow:'#FFCC00'};
+const META={spawn:{ic:'jar',col:C.orange},tubs:{ic:'tub',col:C.green},plates:{ic:'petri',col:C.purple},substrates:{ic:'layers',col:C.brown},recipes:{ic:'book',col:C.indigo},species:{ic:'leaf',col:C.mint},supplies:{ic:'bottle',col:C.blue},equipment:{ic:'wrench',col:C.gray},harvests:{ic:'basket',col:C.pink},stocklog:{ic:'scale',col:C.teal},journal:{ic:'pencil',col:C.gray}};
+
+/* ---------- click registry: every tappable thing gets a function ---------- */
+const FN=new Map();let fnSeq=0;
+const on=f=>{const id=++fnSeq;FN.set(id,f);if(FN.size>6000)FN.delete(FN.keys().next().value);return`data-fn="${id}"`};
+const chevron=()=>`<span class="chev">${icon('chev',15,2.4)}</span>`;
+function row(o){return`<div class="row${o.ic?' wi':''}${o.cls?' '+o.cls:''}" ${o.fn?on(o.fn):''}${o.id?` data-id="${o.id}"`:''}${o.k?` data-k="${o.k}"`:''}>${o.ic?tile(o.ic,o.col):''}${o.cls==='btn'||o.cls==='danger'?`<div class="t1">${o.t}</div>`:`<div class="rt"><div class="t1">${o.t}</div>${o.s?`<div class="t2">${o.s}</div>`:''}${o.extra||''}</div>`}${o.v!=null&&o.v!==''?`<div class="rv">${o.v}</div>`:''}${o.fn&&o.chev!==false&&!o.cls?chevron():''}</div>`}
+function group(rows,head,foot,infoKey){if(!rows)return'';return`<div class="sec">${head?`<div class="sh"><span>${head}</span>${infoKey?`<button class="ib" ${on(()=>showInfo(infoKey))} aria-label="About ${esc(head)}">${icon('info',18)}</button>`:''}</div>`:''}<div class="grp">${rows}</div>${foot?`<div class="sf">${foot}</div>`:''}</div>`}
+const mt=(ic,col,l,v,s,fn)=>`<div class="mt" ${on(fn)}><div class="mh" style="color:${col}">${icon(ic,17,2)}<span>${l}</span><span class="chev" style="margin-left:auto">${icon('chev',12,2.6)}</span></div><div class="mv">${v}</div><div class="ms">${s||'&nbsp;'}</div></div>`;
+const PILL={Ready:'g','Clean - ready':'g','Fully colonized':'g',Fruiting:'g',Good:'g',Harvested:'g',Colonizing:'b',Poured:'b',Sterile:'b','Partly used':'n',Done:'n',Used:'n',Spawned:'n',Stored:'n',Retired:'n',Pasteurized:'n',Resting:'o','Needs attention':'o','Use soon':'o',Low:'o',Past:'n',Contaminated:'r',Discarded:'r','Failed':'r'};
+const pill=(s,cls)=>s?`<span class="pill ${cls||PILL[s]||'n'}">${esc(s)}</span>`:'';
+const emptyState=(ic,col,h,p,btn,fn)=>`<div class="empty">${tile(ic,col,56)}<h3>${h}</h3><div>${p}</div>${btn?`<button class="tbtn" ${on(fn)}>${btn}</button>`:''}</div>`;
+
+/* ---------- data model ---------- */
+const find=(c,id)=>DB[c].find(i=>i.id===id);
+const title=(c,x)=>x.name||x.label||(c==='harvests'?'Harvest · '+fmtDate(x.date):c==='stocklog'?(x.note||'Stock change'):'Untitled');
+const nm=(c,id)=>{const x=id&&find(c,id);return x?title(c,x):''};
+const sp=id=>nm('species',id);
+const S=()=>DB.settings;
+const INACTIVE=['Used','Done','Contaminated','Discarded','Retired','Spawned','Stored'];
+const isActive=x=>!INACTIVE.includes(x.status);
+const startOf=(c,x)=>c==='spawn'?x.inoculated:x.spawned;
+const entriesFor=id=>DB.journal.filter(j=>j.ref===id);
+const isLow=x=>x.lowAt!=null&&x.lowAt!==''&&x.qty!=null&&x.qty<=x.lowAt;
+const subWarn=x=>['Ready','Partly used'].includes(x.status)&&x.treatment==='Pasteurized'&&x.treated&&daysSince(x.treated)>S().pastWarn;
+const tubHarvests=x=>DB.harvests.filter(h=>h.tubId===x.id);
+const be=x=>{const w=sum(tubHarvests(x),'wet');return x.dryWeight>0&&w>0?Math.round(w/x.dryWeight*100):null};
+
+const CFG={
+ species:{one:'Species',fields:[{k:'name',l:'Common name',req:1,ph:'Blue oyster'},{k:'latin',l:'Latin name',ph:'Pleurotus ostreatus'},{k:'notes',l:'Notes — temps, humidity, quirks',t:'textarea'}],
+  sub:x=>`<i>${esc(x.latin||'')}</i>`,
+  metrics:x=>{const hs=DB.harvests.filter(h=>h.speciesId===x.id),ts=DB.tubs.filter(t=>t.speciesId===x.id),bes=ts.map(be).filter(v=>v!=null);
+   return[{ic:'tub',col:C.green,l:'Grows',v:ts.length,s:`${ts.filter(isActive).length} active`,info:'grows'},{ic:'basket',col:C.pink,l:'Harvests',v:hs.length,s:fmtG(sum(hs,'wet'))+' wet',info:'lifetime'},{ic:'scale',col:C.teal,l:'Dry total',v:fmtG(sum(hs,'dry')),s:`${fmtG(stockBy()[x.id]||0)} on hand`,fn:()=>sheetPush(stockFn(x.id))},{ic:'chart',col:C.indigo,l:'Avg BE',v:bes.length?Math.round(bes.reduce((a,b)=>a+b,0)/bes.length)+'%':'—',s:bes.length?`${plural(bes.length,'grow')}`:'add dry weights',info:'be'}]},
+  actions:x=>[{l:'New jar',ic:'jar',f:()=>editItem('spawn',null,{speciesId:x.id})},{l:'Log harvest',ic:'basket',f:()=>editItem('harvests',null,{speciesId:x.id})},{l:'Past grow',ic:'history',f:()=>sheetPush(pastGrowFn({speciesId:x.id}))}],
+  history:x=>{const ts=DB.tubs.filter(t=>t.speciesId===x.id).sort(byDate('spawned'));const hs=DB.harvests.filter(h=>h.speciesId===x.id).sort(byDate('date')).slice(0,12);
+   return group(ts.map(t=>tubRow(t)).join(''),'Grows')+group(hs.map(h=>harvestRow(h)).join(''),'Recent harvests')}},
+ supplies:{one:'Supply',fields:[{k:'name',l:'Name',req:1,ph:'Isopropyl 70%'},{k:'category',l:'Category',t:'select',o:['Sanitation','Agar','Grain','Substrate','Lab consumables','Bags & jars','Other']},{k:'qty',l:'On hand',t:'number'},{k:'unit',l:'Unit',ph:'mL, g, lb, ea'},{k:'lowAt',l:'Warn at or below',t:'number'},{k:'notes',l:'Notes — where to buy, brand, price',t:'textarea'}],
+  sub:x=>esc(x.category||''),
+  metrics:x=>{const r=useRate(x);return[{ic:'bottle',col:C.blue,l:'On hand',v:x.qty==null?'—':`${num(x.qty)}<small> ${esc(x.unit||'')}</small>`,s:isLow(x)?'<span class="warn">Low — reorder</span>':x.lowAt!=null&&x.lowAt!==''?`alert at ${num(x.lowAt)}`:'tap to set alert',fn:()=>editItem('supplies',x,null,x.qty==null?'qty':'lowAt')},{ic:'chart',col:C.indigo,l:'Per week',v:r?fmtAmt(r*7)+`<small> ${esc(x.unit||'')}</small>`:'—',s:r?'last 60 days':'log uses to see',info:'lowstock'},{ic:'cal',col:C.orange,l:'Lasts',v:r&&x.qty>0?`${Math.floor(x.qty/r)}<small> days</small>`:'—',s:r&&x.qty>0?'at current rate':'',info:'lowstock'},{ic:'history',col:C.gray,l:'Log entries',v:(x.log||[]).length,s:'uses + restocks',fn:()=>scrollToId('usage')}]},
+  actions:x=>[{l:'Log use',ic:'minus',f:()=>adjustSupply(x,-1)},{l:'Restock',ic:'plus',f:()=>adjustSupply(x,1)},{l:'Low alert',ic:'alert',f:()=>editItem('supplies',x,null,'lowAt')}],
+  history:x=>{const L=(x.log||[]).map((e,i)=>({e,i})).reverse().slice(0,60);return`<div id="usage"></div>`+group(L.map(({e,i})=>row({t:`${fmtDate(e.date)} · <span style="color:${e.delta<0?'var(--red)':'var(--tint)'}">${e.delta>0?'+':''}${num(e.delta)} ${esc(x.unit||'')}</span>`,s:esc(e.note||''),fn:()=>actionSheet(`${e.delta>0?'Restock':'Use'} on ${fmtDate(e.date)}`,[{label:'Undo this entry',danger:1,fn:()=>{x.qty=num((+x.qty||0)-e.delta);x.log.splice(i,1);changed();refreshSheet();toast('Entry removed and amount restored')}}])})).join('')||row({t:'No uses logged yet',s:'Tap Log use whenever you use some'}),'Usage log')}},
+ equipment:{one:'Equipment',statuses:['Good','Needs attention','Retired'],fields:[{k:'name',l:'Name',req:1,ph:'Flow hood'},{k:'type',l:'Type',t:'select',o:['Tool','Still air box','Laminar flow hood','Pressure cooker','Incubator / chamber','Scale','Dehydrator','Other']},{k:'status',l:'Condition',t:'select',o:['Good','Needs attention','Retired'],def:'Good'},{k:'acquired',l:'Acquired',t:'date'},{k:'serviced',l:'Last cleaned',t:'date'},{k:'specs',l:'Specs',ph:'Model, size, rating'},{k:'notes',l:'Info, how-to, maintenance',t:'textarea',rows:5}],
+  sub:x=>esc(x.type||''),
+  metrics:x=>[{ic:'shield',col:C.green,l:'Condition',v:esc(x.status||'Good'),s:'tap to change',fn:()=>statusSheet('equipment',x)},{ic:'drop',col:C.blue,l:'Cleaned',v:x.serviced?`${daysSince(x.serviced)}<small> days ago</small>`:'—',s:x.serviced?fmtDate(x.serviced):'never logged',fn:()=>{x.serviced=today();changed();refreshSheet();toast('Marked cleaned today')}}],
+  actions:x=>[{l:'Cleaned today',ic:'check',f:()=>{x.serviced=today();changed();refreshSheet();toast('Marked cleaned today')}},{l:'Report issue',ic:'alert',f:()=>logCheck('equipment',x,'Needs attention')},{l:'Add note',ic:'pencil',f:()=>logCheck('equipment',x)}],
+  history:x=>journalGroup('equipment',x)},
+ recipes:{one:'Recipe',hide:['ingredients','steps'],fields:[{k:'name',l:'Name',req:1},{k:'kind',l:'Type',t:'select',o:['Bulk substrate','Supplemented','Grain','Agar','Liquid culture','Casing','Other']},{k:'makesQty',l:'Makes (amount)',t:'number'},{k:'makesUnit',l:'Makes (unit)',ph:'qt, bags, jars, plates'},{k:'treatment',l:'Treatment',t:'select',o:['Pasteurized','Sterilized','None']},{k:'process',l:'How',ph:'15 PSI · 90 min'},{k:'ingredients',l:'Ingredients — one per line, amount first ("2 qt vermiculite")',t:'textarea',rows:6},{k:'steps',l:'Steps',t:'textarea',rows:7},{k:'notes',l:'Notes',t:'textarea'}],
+  sub:x=>esc(x.kind||''),
+  metrics:x=>[{ic:'layers',col:C.brown,l:'Makes',v:x.makesQty?`${num(x.makesQty)}<small> ${esc(x.makesUnit||'')}</small>`:'—',s:'tap to scale',fn:()=>sheetPush(scaleFn(x.id))},{ic:x.treatment==='Sterilized'?'flame':'thermo',col:C.orange,l:'Treatment',v:esc(x.treatment||'—'),s:esc(x.process||''),info:x.treatment==='Sterilized'?'sterilized':'pasteurized'}],
+  actions:x=>[{l:'Mix a batch',ic:'layers',f:()=>sheetPush(mixFn(x.id))},{l:'Scale',ic:'calc',f:()=>sheetPush(scaleFn(x.id))},{l:'Duplicate',ic:'copy',f:()=>duplicate('recipes',x)}],
+  extra:x=>{const ings=(x.ingredients||'').split('\n').filter(l=>l.trim()).map(parseIng);
+   return group(ings.map(g=>{const s=g.amt!=null&&matchSupply(g.name);return row({t:esc(g.text),s:s?`In stock: ${num(s.qty??0)} ${esc(s.unit||'')} · ${esc(s.name)}`:'',fn:s?()=>openDetail('supplies',s.id):()=>showInfo('recipesinfo')})}).join('')||row({t:'Add ingredients',cls:'btn',fn:()=>editItem('recipes',x,null,'ingredients')}),'Ingredients','Ingredients that match an Inventory supply can be subtracted automatically when you mix a batch.','recipesinfo')
+    +group(x.steps?`<div class="row" ${on(()=>editItem('recipes',x,null,'steps'))}><div class="rt pre big">${esc(x.steps)}</div></div>`:row({t:'Add steps',cls:'btn',fn:()=>editItem('recipes',x,null,'steps')}),'Steps')},
+  history:x=>{const bs=DB.substrates.filter(b=>b.recipeId===x.id).sort(byDate('treated'));return group(bs.map(b=>batchRow(b)).join(''),'Batches made')}},
+ substrates:{one:'Substrate batch',statuses:['Ready','Partly used','Used','Contaminated','Discarded'],fields:[{k:'name',l:'Batch name',req:1,ph:'CVG #3'},{k:'recipeId',l:'Recipe',t:'ref',c:'recipes'},{k:'qty',l:'Amount left',t:'number'},{k:'unit',l:'Unit',ph:'qt, bags',def:'qt'},{k:'treatment',l:'Treatment',t:'select',o:['Pasteurized','Sterilized','None'],def:'Pasteurized'},{k:'method',l:'Method',t:'select',o:['Bucket tek','Hot water bath','Pressure cooker','Steam','Cold lime','Oven','None']},{k:'process',l:'Time / pressure',ph:'15 PSI · 2.5 h'},{k:'treated',l:'Treated on',t:'date',def:'today'},{k:'fieldCap',l:'Moisture',t:'select',o:['Field capacity','Too wet','Too dry']},{k:'dryWeight',l:'Dry weight (g)',t:'number',ph:'for BE'},{k:'status',l:'Status',t:'select',o:['Ready','Partly used','Used','Contaminated','Discarded'],def:'Ready'},{k:'notes',l:'Notes',t:'textarea'}],
+  sub:x=>esc([nm('recipes',x.recipeId),x.method].filter(Boolean).join(' · ')),
+  metrics:x=>{const ts=DB.tubs.filter(t=>t.substrateId===x.id);return[{ic:x.treatment==='Sterilized'?'flame':'thermo',col:C.orange,l:x.treatment==='Sterilized'?'Sterilized':x.treatment==='Pasteurized'?'Pasteurized':'Prepared',v:x.treated?`${daysSince(x.treated)}<small> days ago</small>`:'—',s:subWarn(x)?'<span class="warn">use soon</span>':x.treatment==='Sterilized'?'sterile while sealed':fmtDate(x.treated),info:x.treatment==='Sterilized'?'sterilized':'pasteurized'},{ic:'layers',col:C.brown,l:'Left',v:x.qty!=null&&x.qty!==''?`${num(x.qty)}<small> ${esc(x.unit||'')}</small>`:'—',s:'tap to adjust',fn:()=>editItem('substrates',x,null,'qty')},{ic:'tub',col:C.green,l:'Used in',v:plural(ts.length,'tub'),s:ts.filter(isActive).length+' active',fn:()=>scrollToId('subtubs')},{ic:'drop',col:C.blue,l:'Moisture',v:esc(x.fieldCap||'—'),s:'tap to learn',info:'fieldcap'}]},
+  actions:x=>[{l:'Use in tub',ic:'tub',f:()=>editItem('tubs',null,{substrateId:x.id})},{l:'Add note',ic:'pencil',f:()=>logCheck('substrates',x)},{l:'Status',ic:'flag',f:()=>statusSheet('substrates',x)}],
+  history:x=>`<div id="subtubs"></div>`+group(DB.tubs.filter(t=>t.substrateId===x.id).map(t=>tubRow(t)).join(''),'Tubs using this batch')+journalGroup('substrates',x)},
+ plates:{one:'Agar plate / culture',statuses:['Poured','Colonizing','Clean - ready','Contaminated','Used','Stored'],fields:[{k:'label',l:'Label',req:1,ph:'BO-P1-a'},{k:'speciesId',l:'Species',t:'species'},{k:'kind',l:'Type',t:'select',o:['Agar plate','Slant','Liquid culture','Spore print','Spore syringe'],def:'Agar plate'},{k:'source',l:'Source',t:'select',o:['Spore print','Spore syringe','Clone / tissue','Transfer','Liquid culture','Vendor culture','Other']},{k:'gen',l:'Generation',ph:'P1, P2…'},{k:'recipeId',l:'Agar recipe',t:'ref',c:'recipes'},{k:'poured',l:'Poured',t:'date'},{k:'inoculated',l:'Inoculated',t:'date',def:'today'},{k:'status',l:'Status',t:'select',o:['Poured','Colonizing','Clean - ready','Contaminated','Used','Stored'],def:'Colonizing'},{k:'notes',l:'Notes',t:'textarea'}],
+  sub:x=>esc([sp(x.speciesId),x.kind].filter(Boolean).join(' · ')),
+  metrics:x=>[{ic:'cal',col:C.purple,l:'Day',v:x.inoculated?daysSince(x.inoculated):'—',s:x.inoculated?'since inoculation':'',info:'colonization'},{ic:'petri',col:C.indigo,l:'Generation',v:esc(x.gen||'—'),s:esc(x.source||''),info:'agargen'}],
+  actions:x=>[{l:'Transfer',ic:'copy',f:()=>editItem('plates',null,{speciesId:x.speciesId,source:'Transfer',recipeId:x.recipeId,label:x.label+'-T',gen:x.gen&&/^P\d+$/i.test(x.gen)?'P'+(+x.gen.slice(1)+1):''})},{l:'Grain from this',ic:'jar',f:()=>editItem('spawn',null,{speciesId:x.speciesId,sourceId:x.id})},{l:'Add note',ic:'pencil',f:()=>logCheck('plates',x)}],
+  history:x=>group(DB.spawn.filter(s=>s.sourceId===x.id).map(s=>growRow('spawn',s)).join(''),'Grain inoculated from this')+journalGroup('plates',x)},
+ spawn:{one:'Grain spawn',statuses:['Colonizing','Fully colonized','Spawned','Contaminated'],fields:[{k:'label',l:'Label',req:1,ph:'BO rye #4'},{k:'speciesId',l:'Species',t:'species'},{k:'kind',l:'Type',t:'select',o:['Grain jar','Grain bag','Other'],def:'Grain jar'},{k:'grain',l:'Grain',ph:'Rye, oats, millet'},{k:'count',l:'How many',t:'number',def:1},{k:'sourceId',l:'From plate / LC',t:'ref',c:'plates'},{k:'inoculated',l:'Inoculated',t:'date',def:'today'},{k:'shaken',l:'Shaken on',t:'date'},{k:'status',l:'Status',t:'select',o:['Colonizing','Fully colonized','Spawned','Contaminated'],def:'Colonizing'},{k:'notes',l:'Notes',t:'textarea'}],
+  sub:x=>esc([sp(x.speciesId),x.grain,(x.count||1)>1?x.count+' jars':''].filter(Boolean).join(' · ')),
+  metrics:x=>{const p=predict('spawn',x)||{},st=S().shakeAt;return[{ic:'cal',col:C.orange,l:'Day',v:x.inoculated?daysSince(x.inoculated):'—',s:x.inoculated?'since inoculation':'',info:'colonization'},{ic:'chart',col:C.green,l:'Colonized',v:p.current!=null?p.current+'<small>%</small>':'—',s:p.rate?`~${p.rate.toFixed(1)}% per day`:'log a check',fn:()=>logCheck('spawn',x)},{ic:'shake',col:C.purple,l:'Shake & break',v:x.shaken?'Done':p.rate&&p.current<st?fmtDate(p.eta(st)):p.current>=st?'Now':'—',s:x.shaken?fmtDate(x.shaken):p.rate&&p.current<st?etaRel(p.eta(st)):`at ${st}%`,info:'shake'},{ic:'check',col:C.blue,l:'Fully colonized',v:p.current>=100?'Done':p.rate?fmtDate(p.eta(100)):'—',s:p.rate&&p.current<100?etaRel(p.eta(100)):'',info:'predictor'}]},
+  extra:x=>chartCard('spawn',x),
+  actions:x=>[{l:'Log check',ic:'pencil',f:()=>logCheck('spawn',x)},...(x.shaken?[]:[{l:'Shaken today',ic:'shake',f:()=>{x.shaken=today();changed();refreshSheet();toast('Shake logged')}}]),{l:'Spawn to tub',ic:'tub',f:()=>editItem('tubs',null,{speciesId:x.speciesId,spawnId:x.id})}],
+  history:x=>journalGroup('spawn',x,true)},
+ tubs:{one:'Tub',statuses:['Colonizing','Fruiting','Resting','Done','Contaminated'],fields:[{k:'name',l:'Name',req:1,ph:'Tub A'},{k:'speciesId',l:'Species',t:'species'},{k:'container',l:'Container',t:'select',o:['Monotub','Shoebox','Bag','Bucket','Tray','Other'],def:'Monotub'},{k:'spawnId',l:'Spawn used',t:'ref',c:'spawn'},{k:'substrateId',l:'Substrate batch',t:'ref',c:'substrates'},{k:'subQty',l:'Substrate used',t:'number',ph:'amount, e.g. 6'},{k:'contents',l:'What’s in it',ph:'2 qt rye : 6 qt CVG'},{k:'dryWeight',l:'Dry substrate (g)',t:'number',ph:'for BE'},{k:'spawned',l:'Spawned to bulk',t:'date',def:'today'},{k:'cased',l:'Casing added',t:'date'},{k:'fruiting',l:'Fruiting started',t:'date'},{k:'finished',l:'Finished',t:'date'},{k:'status',l:'Status',t:'select',o:['Colonizing','Fruiting','Resting','Done','Contaminated'],def:'Colonizing'},{k:'notes',l:'Notes',t:'textarea'}],
+  sub:x=>esc([sp(x.speciesId),x.container,x.past?'past grow':''].filter(Boolean).join(' · ')),
+  after:x=>{applySubstrate(x);const j=find('spawn',x.spawnId);if(j&&['Colonizing','Fully colonized'].includes(j.status||'Colonizing'))j.status='Spawned';if(!x.speciesId&&j)x.speciesId=j.speciesId},
+  metrics:x=>{const p=predict('tubs',x)||{},hs=tubHarvests(x),b=be(x);return[{ic:'cal',col:C.green,l:'Day',v:x.spawned?daysBetween(x.spawned,x.finished||today()):'—',s:x.fruiting?`${daysSince(x.fruiting)}d fruiting`:x.cased?`${daysSince(x.cased)}d since casing`:'since spawn',info:'colonization'},{ic:'chart',col:C.blue,l:x.status==='Fruiting'||hs.length?'Flushes':'Colonized',v:x.status==='Fruiting'||hs.length?hs.length:p.current!=null?p.current+'<small>%</small>':'—',s:hs.length?'':p.rate&&p.current<100?'full '+etaRel(p.eta(100)):'log a check',fn:()=>hs.length||x.status==='Fruiting'?addHarvest(x):logCheck('tubs',x)},{ic:'basket',col:C.pink,l:'Harvested',v:fmtG(sum(hs,'wet')),s:fmtG(sum(hs,'dry'))+' dry',fn:()=>scrollToId('tubh')},{ic:'scale',col:C.indigo,l:'BE',v:b!=null?b+'<small>%</small>':'—',s:x.dryWeight?'biological efficiency':'add dry weight',fn:()=>x.dryWeight?showInfo('be'):editItem('tubs',x,null,'dryWeight')}]},
+  extra:x=>x.status==='Colonizing'||!x.status?chartCard('tubs',x):'',
+  actions:x=>[{l:'Log check',ic:'pencil',f:()=>logCheck('tubs',x)},{l:'Harvest',ic:'basket',f:()=>addHarvest(x)},...(x.cased||x.status!=='Colonizing'?[]:[{l:'Cased today',ic:'layers',f:()=>{x.cased=today();changed();refreshSheet()}}]),...(x.fruiting?[]:[{l:'Start fruiting',ic:'sprout',f:()=>{x.fruiting=today();x.status='Fruiting';changed();refreshSheet();toast('Fruiting conditions started')}}]),...(isActive(x)?[{l:'Finish grow',ic:'flag',f:()=>{x.finished=today();x.status='Done';changed();refreshSheet();toast('Grow finished — it’s in your stats')}}]:[])],
+  history:x=>`<div id="tubh"></div>`+group(tubHarvests(x).sort(byDate('date')).map(h=>harvestRow(h)).join(''),'Harvests')+journalGroup('tubs',x,true)},
+ harvests:{one:'Harvest',fields:[{k:'date',l:'Date',t:'date',def:'today',req:1},{k:'tubId',l:'From tub',t:'ref',c:'tubs'},{k:'speciesId',l:'Species',t:'species'},{k:'flush',l:'Flush #',t:'number'},{k:'wet',l:'Wet weight (g)',t:'number'},{k:'dry',l:'Dry weight (g)',t:'number'},{k:'toStock',l:'Add dry to stock',t:'select',o:['Yes','No'],def:'Yes'},{k:'notes',l:'Notes',t:'textarea'}],
+  after:x=>{if(!x.speciesId&&x.tubId){const t=find('tubs',x.tubId);if(t)x.speciesId=t.speciesId}},
+  sub:x=>esc([sp(x.speciesId),fmtDate(x.date)].filter(Boolean).join(' · ')),
+  metrics:x=>[{ic:'drop',col:C.blue,l:'Wet',v:fmtG(+x.wet||0),s:x.flush?'flush '+x.flush:'',info:'dryratio'},{ic:'basket',col:C.pink,l:'Dry',v:x.dry!=null&&x.dry!==''?fmtG(+x.dry):'—',s:x.wet&&x.dry?Math.round(x.dry/x.wet*100)+'% of wet':'add when dried',fn:()=>editItem('harvests',x,null,'dry')}],
+  actions:x=>[...(x.tubId?[{l:'Open tub',ic:'tub',f:()=>openDetail('tubs',x.tubId)}]:[]),...(x.speciesId?[{l:'Species',ic:'leaf',f:()=>openDetail('species',x.speciesId)}]:[]),{l:'Dry stock',ic:'scale',f:()=>sheetPush(stockFn(x.speciesId||''))}]},
+ stocklog:{one:'Stock change',noDetail:1,fields:[{k:'date',l:'Date',t:'date',def:'today'},{k:'speciesId',l:'Species',t:'species',req:1},{k:'delta',l:'Change (g, − = used)',t:'number',req:1},{k:'note',l:'Note',ph:'Cooked, gave to club…'}]},
+ journal:{one:'Entry',noDetail:1,fields:[{k:'date',l:'Date',t:'date',req:1},{k:'pct',l:'Colonized %',t:'number'},{k:'note',l:'Observations',t:'textarea'}]}
+};
+const byDate=k=>(a,b)=>(b[k]||'').localeCompare(a[k]||'');
+function applySubstrate(x){
+  if(x._subId&&x._subDed){const o=find('substrates',x._subId);if(o){o.qty=num((+o.qty||0)+x._subDed);if(['Used','Partly used'].includes(o.status))o.status='Partly used'}}
+  x._subDed=0;x._subId=x.substrateId||null;
+  const s=find('substrates',x.substrateId);if(!s)return;
+  const want=+x.subQty>0?+x.subQty:0;
+  if(want){s.qty=num((+s.qty||0)-want);s.status=s.qty<=0?'Used':'Partly used';x._subDed=want}
+  else if(s.status==='Ready')s.status='Used';
+}
+function useRate(x){const uses=(x.log||[]).filter(e=>e.delta<0&&daysSince(e.date)<=60);if(uses.length<2)return 0;const first=uses.map(e=>e.date).sort()[0];return -sum(uses,'delta')/Math.max(7,daysSince(first))}
+
+/* ---------- predictor ---------- */
+function predict(c,x){
+  const start=startOf(c,x);if(!start)return null;
+  const ents=entriesFor(x.id).filter(j=>j.pct!=null&&j.pct!=='').map(j=>({x:daysBetween(start,j.date),y:+j.pct})).filter(p=>p.x>=0);
+  if(!ents.length)return{current:null,rate:0};
+  const pts=[{x:0,y:0},...ents].sort((a,b)=>a.x-b.x||a.y-b.y);
+  const current=pts[pts.length-1].y;
+  const fp=pts.findIndex(p=>p.y>0);if(fp<0)return{current,rate:0};
+  let use=pts.slice(Math.max(0,fp-1));if(use.length>6)use=use.slice(-6);
+  const n=use.length;if(n<2)return{current,rate:0};
+  let sx=0,sy=0,sxx=0,sxy=0;use.forEach(p=>{sx+=p.x;sy+=p.y;sxx+=p.x*p.x;sxy+=p.x*p.y});
+  const den=n*sxx-sx*sx;if(!den)return{current,rate:0};
+  const m=(n*sxy-sx*sy)/den,b=(sy-m*sx)/n;if(m<=0)return{current,rate:0};
+  return{current,rate:m,eta:t=>addDays(start,Math.max(0,Math.ceil((t-b)/m)))};
+}
+function etaText(c,x){
+  const p=predict(c,x);if(!p)return'';const out=[];
+  if(p.current!=null)out.push(p.current+'%');
+  if(p.rate>0&&p.current<100){if(c==='spawn'&&!x.shaken&&p.current<S().shakeAt)out.push('shake '+etaRel(p.eta(S().shakeAt)));out.push('full '+etaRel(p.eta(100)))}
+  else if(p.current==null)out.push('no checks yet');
+  return out.join(' · ');
+}
+function chart(c,x){
+  const st=startOf(c,x);if(!st)return'';
+  const ents=entriesFor(x.id).filter(j=>j.pct!=null&&j.pct!=='').map(j=>[daysBetween(st,j.date),+j.pct]).filter(p=>p[0]>=0).sort((a,b)=>a[0]-b[0]);
+  if(!ents.length)return`<div class="t2" style="padding:18px 0;text-align:center">Log a few % checks to see the colonization curve and predictions.</div>`;
+  const pts=[[0,0],...ents],p=predict(c,x);let maxX=Math.max(1,...pts.map(q=>q[0])),etaX=null;
+  if(p&&p.rate>0&&p.current<100){etaX=daysBetween(st,p.eta(100));maxX=Math.max(maxX,etaX)}
+  const W=330,H=120,px=d=>16+d/maxX*(W-32),py=v=>H-18-Math.min(v,100)/100*(H-30);
+  let s=`<svg class="chart" viewBox="0 0 ${W} ${H}">`;
+  [0,50,100].forEach(v=>s+=`<line x1="16" x2="${W-16}" y1="${py(v)}" y2="${py(v)}" style="stroke:var(--sep)" stroke-width=".7"/><text x="${W-14}" y="${py(v)+3}" style="fill:var(--mu)" font-size="9" text-anchor="start" dx="-12" dy="-5">${v?v+'%':''}</text>`);
+  if(c==='spawn')s+=`<line x1="16" x2="${W-16}" y1="${py(S().shakeAt)}" y2="${py(S().shakeAt)}" style="stroke:var(--orgf)" stroke-dasharray="3 4" stroke-width="1.2"/><text x="18" y="${py(S().shakeAt)-4}" style="fill:var(--orgf)" font-size="10" font-weight="600">shake ${S().shakeAt}%</text>`;
+  if(etaX!=null){const l=pts[pts.length-1];s+=`<line x1="${px(l[0])}" y1="${py(l[1])}" x2="${px(etaX)}" y2="${py(100)}" style="stroke:var(--tintf)" stroke-dasharray="4 4" stroke-width="1.6" opacity=".55"/>`}
+  s+=`<polyline fill="none" style="stroke:var(--tintf)" stroke-width="2.6" stroke-linejoin="round" stroke-linecap="round" points="${pts.map(q=>px(q[0])+','+py(q[1])).join(' ')}"/>`+pts.map(q=>`<circle cx="${px(q[0])}" cy="${py(q[1])}" r="3.2" style="fill:var(--tintf)"/>`).join('');
+  s+=`<text x="16" y="${H-3}" style="fill:var(--mu)" font-size="10">day 0</text><text x="${W-16}" y="${H-3}" style="fill:var(--mu)" font-size="10" text-anchor="end">day ${maxX}${etaX!=null?' (predicted)':''}</text></svg>`;
+  return s;
+}
+const chartCard=(c,x)=>{const p=predict(c,x)||{};return`<div class="card" ${on(()=>showInfo('predictor'))}><div class="ch"><span>Colonization</span><span class="mu">${p.rate?`~${p.rate.toFixed(1)}%/day`:''}</span></div>${chart(c,x)}</div>`};
+
+/* ---------- stock / stats helpers ---------- */
+function stockBy(){const m={};DB.harvests.forEach(h=>{if(h.toStock!=='No'&&h.dry)m[h.speciesId||'']=(m[h.speciesId||'']||0)+(+h.dry)});DB.stocklog.forEach(s=>{m[s.speciesId||'']=(m[s.speciesId||'']||0)+(+s.delta||0)});return m}
+const totalStock=()=>Object.values(stockBy()).reduce((a,b)=>a+b,0);
+function alerts(){
+  const out=[],st=S();
+  DB.spawn.forEach(j=>{if((j.status||'Colonizing')!=='Colonizing')return;const p=predict('spawn',j);if(!p||p.current==null)return;const t=title('spawn',j);
+    if(p.current>=100)out.push({lvl:C.green,ic:'check',tx:`${t} is fully colonized`,s:'Ready to spawn to bulk',c:'spawn',id:j.id});
+    else if(!j.shaken&&p.current>=st.shakeAt)out.push({lvl:C.orange,ic:'shake',tx:`${t}: shake & break now`,s:`${p.current}% colonized`,c:'spawn',id:j.id});
+    else if(!j.shaken&&p.rate>0){const d=p.eta(st.shakeAt);if(daysBetween(today(),d)<=1)out.push({lvl:C.orange,ic:'shake',tx:`${t}: shake & break ${etaRel(d)}`,s:`${p.current}% colonized`,c:'spawn',id:j.id})}});
+  DB.tubs.forEach(x=>{if((x.status||'Colonizing')!=='Colonizing')return;const p=predict('tubs',x);if(p&&p.current>=100&&!x.cased&&!x.fruiting)out.push({lvl:C.green,ic:'sprout',tx:`${title('tubs',x)} fully colonized`,s:'Case it or start fruiting',c:'tubs',id:x.id})});
+  DB.supplies.forEach(x=>{if(isLow(x))out.push({lvl:C.orange,ic:'bottle',tx:`Low: ${x.name}`,s:`${num(x.qty)} ${x.unit||''} left`,c:'supplies',id:x.id})});
+  DB.substrates.forEach(x=>{if(subWarn(x))out.push({lvl:C.orange,ic:'layers',tx:`${x.name}: use soon`,s:`Pasteurized ${daysSince(x.treated)} days ago`,c:'substrates',id:x.id})});
+  DB.equipment.forEach(x=>{if(x.status==='Needs attention')out.push({lvl:C.red,ic:'wrench',tx:`${x.name} needs attention`,s:'Tap to see notes',c:'equipment',id:x.id})});
+  const hasData=DB.journal.length+DB.harvests.length+DB.spawn.length>0;
+  const lb=[st.lastBackup,st.lastHostBackup].filter(Boolean).sort().pop();
+  if(hasData&&(!lb||daysSince(lb)>14))out.push({lvl:C.blue,ic:'shield',tx:'Back up your data',s:lb?`No off-phone backup since ${rel(lb)}`:'No off-phone backup yet',fn:()=>sheetOpen(settingsFn)});
+  return out;
+}
+
+/* ---------- sheets (stack navigation) ---------- */
+const STACK=[];
+function paint(keep){const sh=$('#sheet'),prev=keep&&$('#sbody')?$('#sbody').scrollTop:0;const v=STACK[STACK.length-1]();
+  const left=v.left||(STACK.length>1?{label:'Back',back:1,fn:sheetBack}:{label:'Done',fn:sheetClose});
+  sh.innerHTML=`<div class="grab"></div><div class="snav" id="snav"><button class="nb l" id="snl">${left.back?icon('back',20,2.4):''}${esc(left.label)}</button><div class="nt">${esc(v.title||'')}</div><button class="nb r" id="snr">${v.right?esc(v.right.label):''}</button></div><div class="sbody" id="sbody">${v.body}</div>`;
+  $('#snl').onclick=left.fn;if(v.right)$('#snr').onclick=v.right.fn;
+  sh.classList.add('on');$('#ov').classList.add('on');if(keep)$('#sbody').scrollTop=prev;v.mount&&v.mount()}
+function sheetOpen(fn){STACK.length=0;STACK.push(fn);paint()}
+function sheetPush(fn){if(!STACK.length)return sheetOpen(fn);STACK.push(fn);paint()}
+function sheetBack(){STACK.pop();STACK.length?paint():sheetClose()}
+function sheetClose(){STACK.length=0;$('#sheet').classList.remove('on');$('#ov').classList.remove('on');document.activeElement&&document.activeElement.blur&&document.activeElement.blur()}
+const closeSheet=sheetClose;
+function refreshSheet(){if(STACK.length)paint(true)}
+$('#ov').addEventListener('click',sheetClose);
+(()=>{let y0=null,dy=0;const sh=$('#sheet');
+  sh.addEventListener('touchstart',e=>{if(e.target.closest('#snav,.grab'))y0=e.touches[0].clientY},{passive:true});
+  sh.addEventListener('touchmove',e=>{if(y0==null)return;dy=Math.max(0,e.touches[0].clientY-y0);sh.style.transition='none';sh.style.transform=`translateY(${dy}px)`},{passive:true});
+  sh.addEventListener('touchend',()=>{if(y0==null)return;sh.style.transition='';sh.style.transform='';if(dy>110)sheetClose();y0=null;dy=0});})();
+const openDetail=(c,id)=>CFG[c].noDetail?editItem(c,find(c,id)):sheetPush(detailFn(c,id));
+function scrollToId(id){const el=document.getElementById(id);el&&el.scrollIntoView({behavior:'smooth',block:'start'})}
+
+function actionSheet(head,opts){const el=$('#as');
+  el.innerHTML=`<div class="asg">${head?`<div class="ah">${esc(head)}</div>`:''}${opts.map((o,i)=>`<button class="${o.danger?'dg':''}" data-asi="${i}">${esc(o.label)}</button>`).join('')}</div><div class="asg"><button class="asc" data-asi="-1">Cancel</button></div>`;
+  $('#asov').classList.add('on');el.classList.add('on');
+  el.onclick=e=>{const b=e.target.closest('[data-asi]');if(!b)return;const i=+b.dataset.asi;closeAS();if(i>=0)setTimeout(()=>opts[i].fn(),200)}}
+function closeAS(){$('#as').classList.remove('on');$('#asov').classList.remove('on')}
+$('#asov').addEventListener('click',closeAS);
+
+/* ---------- info pages ---------- */
+const INFO={
+ colonization:['cal',C.orange,'Colonization','Colonization is the mycelium spreading through grain or substrate. Day counts start at inoculation (jars) or spawn to bulk (tubs). Log your best guess of % covered — rough numbers are fine.'],
+ predictor:['chart',C.green,'How predictions work','Cultivate draws a straight line through your recent % checks (starting from the first sign of growth) to estimate when you’ll hit your shake threshold and 100%.\n\nMore frequent checks give better estimates. Predictions assume steady temperatures — a cold room slows everything down.'],
+ shake:['shake',C.purple,'Shake & break','Once grain is roughly 20–30% colonized, breaking it up and shaking spreads mycelium to fresh grains so the jar finishes faster and more evenly.\n\nOnly shake jars with no signs of contamination. Your threshold is in Settings.'],
+ pasteurized:['thermo',C.orange,'Pasteurized substrate','Pasteurization (about 140–170°F) knocks back competitors but leaves some helpful microbes. It suits low-nutrient bulk like CVG, straw and casing.\n\nIt isn’t sterile, so use it within a few days. Cultivate warns you after the number of days set in Settings.'],
+ sterilized:['flame',C.red,'Sterilized substrate','Sterilization (15 PSI / 250°F in a pressure cooker) kills everything. Grain, agar and supplemented sawdust like Masters mix need it.\n\nIt stays sterile only while sealed. Below 15 PSI the temperature is lower, so times need to be much longer and results are less reliable.'],
+ fieldcap:['drop',C.blue,'Field capacity','Substrate at field capacity gives only a few drops when you squeeze a handful hard.\n\nToo wet invites bacteria; too dry slows colonization and cuts yields.'],
+ be:['scale',C.indigo,'Biological efficiency (BE)','BE = fresh mushroom weight ÷ dry substrate weight × 100.\n\nOysters on good substrate often reach 75–100% or more. Enter the dry substrate weight on a tub (or batch) to track it.'],
+ spawnratio:['layers',C.brown,'Spawn ratio','Spawn : substrate by volume. More spawn (1:2) colonizes faster and resists contamination; less (1:4) stretches your spawn further.'],
+ agargen:['petri',C.purple,'Agar generations','P1 is the first plate from spores, a swab or tissue. Each transfer adds one (P2, P3…).\n\nTransfers clean up contamination and isolate strong growth; too many generations can weaken a culture.'],
+ dryratio:['drop',C.blue,'Wet vs dry','Most mushrooms are about 85–92% water, so dry weight is usually 8–15% of wet weight.'],
+ drystock:['scale',C.teal,'Dry stock','Dry stock = dry weight from harvests marked “Add dry to stock”, plus any changes you log (cooking, gifts, starting stock).'],
+ lifetime:['chart',C.pink,'Lifetime totals','Everything you’ve harvested, including past grows you’ve added.'],
+ grows:['tub',C.green,'Grows','Every tub, bag or bucket you’ve run, including past grows. Tap one to see its harvests and journal.'],
+ success:['check',C.green,'Success rate','The share of finished grows that weren’t contaminated.'],
+ attention:['alert',C.orange,'Needs attention','Things Cultivate noticed: jars to shake, finished colonization, low supplies, aging substrate, gear that needs attention and backup reminders.'],
+ lowstock:['bottle',C.blue,'Usage & low alerts','Weekly usage comes from your logged uses over the last 60 days. Set “Warn at or below” on a supply to get a Home alert when it runs low.'],
+ recipesinfo:['book',C.indigo,'Recipe ingredients','Write one ingredient per line with the amount first, like “2 qt vermiculite” or “650 g coco coir”.\n\nMix a batch scales the recipe and can subtract matching ingredients from Inventory. Units convert automatically within weight (g, kg, oz, lb) and volume (mL, L, cup, qt, gal).'],
+ past:['history',C.indigo,'Past grows','Add grows you did before you had Cultivate so your all-time stats and species history are complete. Past harvests don’t go into your kitchen stock unless you choose to.'],
+ csv:['file',C.teal,'Import harvests from CSV','Columns: date, species, tub, flush, wet_g, dry_g, notes (the same format Cultivate exports). New species and tubs are created as needed, and imported tubs are marked as past grows.'],
+ updates:['refresh',C.green,'How updates work','New versions come from your PC over Tailscale. When you open the app at home, Cultivate:\n\n1. checks every file’s fingerprint (SHA-256), so a partial or damaged download is refused\n2. snapshots your data and backs it up to your PC\n3. installs, waiting until you’re not typing\n4. goes back to the previous version by itself if the new one fails to start\n\nAway from home everything keeps working offline.'],
+ mirror:['shield',C.green,'Mirror copy','Every save goes to two separate storage areas on this iPhone. If the main one is ever wiped or damaged, Cultivate restores from the mirror automatically.'],
+ snapshots:['history',C.blue,'Snapshots','Full copies of your data kept on this iPhone: one a day (14 kept), plus before every update, restore, import or erase.'],
+ hostbackup:['pc',C.indigo,'PC backup','Once a day (and before every update) the app sends a copy of your data to your PC when it can reach it over Tailscale. Your PC keeps 30 days of every backup plus one per month forever.'],
+ exportfile:['down',C.orange,'Backup file','A file you save wherever you like: Files, iCloud Drive, AirDrop or Taildrop. Restore it on any phone.'],
+ install:['down',C.blue,'Add to Home Screen','In Safari, tap the Share button, then “Add to Home Screen”. Open Cultivate from the icon from then on — the installed app works offline and keeps its own storage.'],
+ type_spawn:['jar',C.orange,'Grain spawn','Jars or bags of sterilized grain colonized from agar or liquid culture. Log % daily to get shake & break and full-colonization dates, then spawn them to a tub.'],
+ type_tubs:['tub',C.green,'Tubs','Bulk grows: monotubs, bags, buckets. Track colonization, casing, fruiting, flushes, wet and dry yields and BE.'],
+ type_plates:['petri',C.purple,'Agar & cultures','Plates, slants and liquid cultures, with generation and source tracking. Make transfers or inoculate grain straight from a plate.'],
+ type_substrates:['layers',C.brown,'Substrate batches','Bulk or supplemented substrate you’ve mixed: how it was treated, how long ago, how much is left and which tubs it went into.'],
+ type_recipes:['book',C.indigo,'Recipes','Your recipe book. Mix a batch to scale a recipe, subtract ingredients from Inventory and create a substrate batch in one step.'],
+ type_species:['leaf',C.mint,'Species','Everything you’ve grown of each species: grows, harvests, dry totals and average BE.'],
+ type_supplies:['bottle',C.blue,'Supplies','Consumables like isopropyl, gloves, agar and grain. Log uses and restocks to see weekly usage and how long it will last.'],
+ type_equipment:['wrench',C.gray,'Equipment','Tools and gear like your SAB, flow hood and pressure cooker, with how-to notes, condition and cleaning dates.'],
+ type_harvests:['basket',C.pink,'Harvests','Each flush you pick, with wet and dry weights. Dry weight can go straight into your kitchen stock.']
+};
+function showInfo(k,extra){const i=INFO[k];if(!i)return;const fn=()=>({title:'',body:`<div class="hero">${tile(i[0],i[1],60)}<h2 style="margin-top:12px">${esc(i[2])}</h2></div><div class="grp"><div class="row" style="cursor:default"><div class="rt pre big">${esc(i[3])}</div></div></div>${extra||''}`});
+  sheetPush(fn)}
+
+/* ---------- forms ---------- */
+function optList(c,val){return DB[c].map(x=>`<option value="${x.id}" ${x.id===val?'selected':''}>${esc(title(c,x))}</option>`).join('')}
+function fieldHTML(f,val){
+  const id='f_'+f.k;
+  if(f.t==='textarea')return`<div class="fta"><span>${esc(f.l)}</span><textarea id="${id}" rows="${f.rows||3}" placeholder="${esc(f.ph||'')}">${esc(val)}</textarea></div>`;
+  let inp;
+  if(f.t==='select')inp=`<select id="${id}"><option value="">None</option>${f.o.map(o=>`<option ${o==val?'selected':''}>${esc(o)}</option>`).join('')}</select>`;
+  else if(f.t==='species')inp=`<select id="${id}" data-species><option value="">None</option>${optList('species',val)}<option value="__new">New species…</option></select>`;
+  else if(f.t==='ref')inp=`<select id="${id}"><option value="">None</option>${optList(f.c,val)}</select>`;
+  else inp=`<input id="${id}" type="${f.t||'text'}" ${f.t==='number'?'inputmode="decimal" step="any"':''} value="${esc(val)}" placeholder="${esc(f.ph||(f.req?'Required':''))}">`;
+  return`<label class="frow"><span>${esc(f.l)}</span>${inp}${['select','species','ref'].includes(f.t)?chevron():''}</label>`;
+}
+const defVal=f=>f.def==='today'?today():(f.def??'');
+function formGroups(fields,values,isNew){
+  const v=f=>isNew?(values[f.k]??defVal(f)):(values[f.k]??'');
+  const short=fields.filter(f=>f.t!=='textarea'),long=fields.filter(f=>f.t==='textarea');
+  return`<div class="sec"><div class="grp">${short.map(f=>fieldHTML(f,v(f))).join('')}</div></div>`+long.map(f=>`<div class="sec"><div class="grp">${fieldHTML(f,v(f))}</div></div>`).join('');
+}
+function readForm(fields){const v={};
+  for(const f of fields){const el=$('#f_'+f.k);if(!el)continue;let r=el.value;if(r==='__new')r='';
+    if(f.t==='number')r=r.trim()===''?null:Number(r);else r=r.trim();
+    if(f.req&&(r===''||r==null||Number.isNaN(r))){toast(`${esc(f.l)} is required`);el.focus();return null}
+    if(Number.isNaN(r))r=null;v[f.k]=r}
+  return v}
+function bindSpeciesNew(){$$('#sheet select[data-species]').forEach(s=>s.addEventListener('change',()=>{if(s.value!=='__new')return;const n=prompt('New species — common name:');
+  if(n&&n.trim()){const x={id:uid(),created:today(),name:n.trim()};DB.species.push(x);save();s.innerHTML=`<option value="">None</option>${optList('species',x.id)}<option value="__new">New species…</option>`}else s.value=''}))}
+function formFn({title:tt,fields,values={},isNew,focus,onSave,onDelete,note,extraTop=''}){
+  return()=>({title:tt,left:{label:'Cancel',fn:sheetBack},right:{label:'Save',fn:()=>{const v=readForm(fields);if(v)onSave(v)}},
+    body:`${extraTop}<form id="frm">${formGroups(fields,values,isNew)}<button type="submit" hidden></button></form>${note?`<div class="sf" style="margin-top:-22px;margin-bottom:24px">${note}</div>`:''}${onDelete?group(row({t:'Delete',cls:'danger',fn:onDelete})):''}`,
+    mount:()=>{bindSpeciesNew();$('#frm').onsubmit=e=>{e.preventDefault();$('#snr').click()};if(focus){const el=$('#f_'+focus);if(el){el.scrollIntoView({block:'center'});el.focus()}}}})}
+function editItem(c,item,preset,focus){
+  const cf=CFG[c],isNew=!item;
+  sheetPush(formFn({title:isNew?'New '+cf.one:'Edit '+cf.one,fields:cf.fields,values:item||preset||{},isNew,focus,
+    onSave:v=>{let x=item;if(isNew){x=Object.assign({id:uid(),created:today()},preset||{},v);if(c==='supplies')x.log=[];DB[c].push(x)}else Object.assign(x,v);
+      cf.after&&cf.after(x);changed();
+      if(isNew&&!cf.noDetail){STACK.pop();sheetPush(detailFn(c,x.id))}else sheetBack()},
+    onDelete:isNew?null:()=>delItem(c,item)}))}
+function delItem(c,x){
+  const extra=c==='tubs'&&tubHarvests(x).length?' Its harvests stay in your stats.':'';
+  if(!confirm(`Delete “${title(c,x)}”?${extra}`))return;
+  DB[c]=DB[c].filter(i=>i.id!==x.id);DB.journal=DB.journal.filter(j=>j.ref!==x.id);changed();
+  if(STACK.length&&STACK[STACK.length-1].isFor!==x.id)STACK.pop();
+  while(STACK.length&&STACK[STACK.length-1].isFor===x.id)STACK.pop();
+  STACK.length?paint():sheetClose();toast('Deleted')}
+
+/* ---------- detail pages ---------- */
+function detailFn(c,id){const f=()=>{const x=find(c,id),cf=CFG[c],m=META[c];
+  if(!x)return{title:'',body:emptyState('trash',C.gray,'Deleted','This item no longer exists.')};
+  const sts=cf.statuses;
+  const head=`<div class="hero"><button class="hb" ${on(()=>showInfo('type_'+c))} aria-label="About">${tile(m.ic,m.col,64)}</button><h2>${esc(title(c,x))}</h2>${cf.sub?`<div class="hs">${cf.sub(x)||''}</div>`:''}<div class="hp">${sts?`<button class="pbtn" ${on(()=>statusSheet(c,x))}>${pill(x.status||sts[0])}${icon('chev',12,2.6)}</button>`:''}${x.past?pill('Past'):''}<button class="pbtn more" ${on(()=>moreSheet(c,x))} aria-label="More">${icon('more',20)}</button></div></div>`;
+  const ms=cf.metrics?`<div class="mts">${cf.metrics(x).map(k=>mt(k.ic,k.col,k.l,k.v,k.s,k.fn||(()=>showInfo(k.info||'type_'+c)))).join('')}</div>`:'';
+  const ac=cf.actions?`<div class="acts">${cf.actions(x).map(a=>`<button class="ab" ${on(a.f)}>${icon(a.ic,24)}<span>${a.l}</span></button>`).join('')}</div>`:'';
+  return{title:cf.one,right:{label:'Edit',fn:()=>editItem(c,x)},body:head+ms+(cf.extra?cf.extra(x):'')+ac+detailRows(c,x)+(cf.history?cf.history(x):'')}};
+ f.isFor=id;return f}
+function showVal(f,v,x){
+  if(f.t==='date')return`${fmtDate(v)}`;
+  if(f.t==='species')return esc(sp(v));
+  if(f.t==='ref')return esc(nm(f.c,v));
+  if(f.k==='qty'&&x.unit)return esc(num(v)+' '+x.unit);
+  return esc(v)}
+function detailRows(c,x){const cf=CFG[c],hide=['name','label','status',...(cf.hide||[])];
+  const fs=cf.fields.filter(f=>!hide.includes(f.k)&&f.t!=='textarea'&&x[f.k]!=null&&x[f.k]!=='');
+  const rows=fs.map(f=>row({t:esc(f.l),v:showVal(f,x[f.k],x),fn:f.t==='ref'?()=>openDetail(f.c,x[f.k]):f.t==='species'?()=>openDetail('species',x[f.k]):()=>editItem(c,x,null,f.k)})).join('');
+  const longs=cf.fields.filter(f=>f.t==='textarea'&&!hide.includes(f.k));
+  const notes=longs.map(f=>x[f.k]?group(`<div class="row" ${on(()=>editItem(c,x,null,f.k))}><div class="rt pre big">${esc(x[f.k])}</div></div>`,f.l.split(' — ')[0]):'').join('');
+  const missing=longs.filter(f=>!x[f.k]).map(f=>row({t:'Add '+f.l.split(' — ')[0].toLowerCase(),cls:'btn',fn:()=>editItem(c,x,null,f.k)})).join('');
+  return group(rows,'Details','Tap any detail to change it.')+notes+(missing?group(missing):'')}
+function statusSheet(c,x){const sts=CFG[c].statuses;actionSheet('Status',sts.map(s=>({label:s+(x.status===s?'  ✓':''),danger:s==='Contaminated'||s==='Discarded',fn:()=>{x.status=s;
+  if(c==='tubs'){if(s==='Fruiting'&&!x.fruiting)x.fruiting=today();if(['Done','Contaminated'].includes(s)&&!x.finished)x.finished=today()}
+  changed();refreshSheet();toast(`Status: ${esc(s)}`)}})))}
+function duplicate(c,x){const y=JSON.parse(JSON.stringify(x));y.id=uid();y.created=today();if(y.name)y.name+=' (copy)';if(y.label)y.label+=' (copy)';delete y._subId;delete y._subDed;if(c==='supplies')y.log=[];DB[c].push(y);changed();sheetPush(detailFn(c,y.id));toast('Duplicated')}
+function summaryText(c,x){const cf=CFG[c];return[`${cf.one}: ${title(c,x)}`,...cf.fields.filter(f=>x[f.k]!=null&&x[f.k]!==''&&!['name','label'].includes(f.k)).map(f=>`${f.l.split(' — ')[0]}: ${f.t==='textarea'?'\n'+x[f.k]:showVal(f,x[f.k],x).replace(/&[^;]+;/g,m=>({'&amp;':'&','&lt;':'<','&gt;':'>','&quot;':'"','&#39;':"'"}[m]||m))}`),'— shared from Cultivate'].join('\n')}
+function moreSheet(c,x){const o=[{label:'Edit',fn:()=>editItem(c,x)},{label:'Duplicate',fn:()=>duplicate(c,x)}];
+  if(navigator.share)o.push({label:'Share…',fn:()=>navigator.share({text:summaryText(c,x)}).catch(()=>{})});
+  else o.push({label:'Copy summary',fn:()=>{navigator.clipboard&&navigator.clipboard.writeText(summaryText(c,x)).then(()=>toast('Copied'))}});
+  o.push({label:'Delete',danger:1,fn:()=>delItem(c,x)});actionSheet(title(c,x),o)}
+function journalGroup(c,x,withPct){
+  const es=entriesFor(x.id).sort((a,b)=>b.date.localeCompare(a.date)||(b.t||0)-(a.t||0));
+  const rows=es.map(e=>row({t:`${fmtDate(e.date)}${e.pct!=null&&e.pct!==''?` · <b>${e.pct}%</b>`:''}`,s:esc(e.note||''),fn:()=>actionSheet(fmtDate(e.date),[{label:'Edit entry',fn:()=>sheetPush(formFn({title:'Edit Entry',fields:CFG.journal.fields.filter(f=>withPct||f.k!=='pct'),values:e,onSave:v=>{Object.assign(e,v);changed();sheetBack()}}))},{label:'Delete entry',danger:1,fn:()=>{DB.journal=DB.journal.filter(j=>j.id!==e.id);changed();refreshSheet()}}])})).join('');
+  return group((rows||row({t:withPct?'No checks yet':'No notes yet',s:withPct?'Log a % check every day or two for predictions':'Add notes as things happen'}))+row({t:withPct?'Log check':'Add note',cls:'btn',fn:()=>logCheck(c,x)}),'Journal',null,withPct?'predictor':null)}
+function logCheck(c,x,setStatus){
+  const withPct=['spawn','tubs'].includes(c),last=withPct?predict(c,x):null;
+  sheetPush(formFn({title:setStatus?'Report Issue':withPct?'Log Check':'Add Note',isNew:true,values:{},
+    fields:[{k:'date',l:'Date',t:'date',def:'today',req:1},...(withPct?[{k:'pct',l:`Colonized %${last&&last.current!=null?` (last ${last.current}%)`:''}`,t:'number'}]:[]),{k:'note',l:setStatus?'What’s wrong?':'Observations — smell, contam, moisture, pins, temp…',t:'textarea'}],
+    onSave:v=>{if(v.pct!=null)v.pct=Math.max(0,Math.min(100,v.pct));DB.journal.push({id:uid(),ref:x.id,refCol:c,t:Date.now(),...v});
+      if(setStatus)x.status=setStatus;if(c==='spawn'&&v.pct>=100&&(x.status||'Colonizing')==='Colonizing')x.status='Fully colonized';changed();sheetBack()}}))}
+function adjustSupply(x,sign){
+  sheetPush(formFn({title:sign<0?'Log Use':'Restock',isNew:true,values:{},extraTop:`<div class="hero" style="padding-bottom:14px">${tile('bottle',C.blue,48)}<h2 style="margin-top:8px;font-size:20px">${esc(x.name)}</h2><div class="hs">${x.qty==null?'Not counted yet':num(x.qty)+' '+esc(x.unit||'')+' on hand'}</div></div>`,
+    fields:[{k:'amt',l:`Amount (${x.unit||'units'})`,t:'number',req:1},{k:'date',l:'Date',t:'date',def:'today'},{k:'note',l:'Note',ph:sign<0?'Wiped down SAB…':'Bought 1 gal'}],focus:'amt',
+    onSave:v=>{const d=sign*Math.abs(v.amt);x.qty=num((+x.qty||0)+d);(x.log=x.log||[]).push({date:v.date||today(),delta:d,note:v.note});changed();sheetBack();toast(`${esc(x.name)}: ${num(x.qty)} ${esc(x.unit||'')} left`)}}))}
+function addHarvest(t){editItem('harvests',null,{tubId:t.id,speciesId:t.speciesId,flush:tubHarvests(t).length+1})}
+
+/* rows used in many lists */
+function growRow(c,x){const p=predict(c,x),st=startOf(c,x),pct=p&&p.current!=null?Math.min(100,p.current):null,active=isActive(x);
+  return row({ic:META[c].ic,col:active?META[c].col:C.gray,id:x.id,k:c,t:esc(title(c,x)),s:esc([sp(x.speciesId),st?'day '+daysBetween(st,x.finished||today()):''].filter(Boolean).join(' · '))+(active&&c!=='plates'?`<br>${esc(etaText(c,x))}`:''),extra:active&&pct!=null?`<div class="pb"><i style="width:${pct}%"></i></div>`:'',v:pill(x.status||CFG[c].statuses[0]),fn:()=>openDetail(c,x.id)})}
+function tubRow(t){const hs=tubHarvests(t),active=isActive(t);if(active&&!hs.length)return growRow('tubs',t);
+  return row({ic:'tub',col:active?C.green:C.gray,id:t.id,k:'tubs',t:esc(title('tubs',t)),s:esc([sp(t.speciesId),t.spawned?fmtDate(t.spawned):'',hs.length?`${plural(hs.length,'flush','flushes')} · ${fmtG(sum(hs,'wet'))} wet · ${fmtG(sum(hs,'dry'))} dry`:''].filter(Boolean).join(' · ')),v:t.past?pill('Past'):pill(t.status||'Colonizing'),fn:()=>openDetail('tubs',t.id)})}
+const harvestRow=h=>row({ic:'basket',col:C.pink,id:h.id,k:'harvests',t:esc(`${sp(h.speciesId)||'Harvest'}${h.flush?' · flush '+h.flush:''}`),s:esc([fmtDate(h.date),nm('tubs',h.tubId)].filter(Boolean).join(' · ')),v:`${fmtG(+h.dry||0)} <small style="font-size:13px">dry</small>`,fn:()=>openDetail('harvests',h.id)});
+const batchRow=b=>row({ic:'layers',col:['Ready','Partly used'].includes(b.status)?C.brown:C.gray,id:b.id,k:'substrates',t:esc(b.name),s:esc([nm('recipes',b.recipeId),b.qty!=null&&b.qty!==''?num(b.qty)+' '+(b.unit||''):'',b.treated?`${b.treatment==='Sterilized'?'sterilized':b.treatment==='Pasteurized'?'pasteurized':'made'} ${rel(b.treated)}`:''].filter(Boolean).join(' · ')),v:subWarn(b)?pill('Use soon'):['Ready','Partly used'].includes(b.status)&&b.treatment==='Sterilized'?pill('Sterile'):pill(b.status),fn:()=>openDetail('substrates',b.id)});
+
+/* ---------- substrate tools ---------- */
+const UNITS={g:['m',1],gram:['m',1],grams:['m',1],kg:['m',1000],mg:['m',.001],oz:['m',28.3495],lb:['m',453.592],lbs:['m',453.592],ml:['v',1],l:['v',1000],liter:['v',1000],liters:['v',1000],tsp:['v',4.929],tbsp:['v',14.787],cup:['v',236.6],cups:['v',236.6],qt:['v',946.35],quart:['v',946.35],quarts:['v',946.35],gal:['v',3785.4],gallon:['v',3785.4],gallons:['v',3785.4],ea:['c',1],pcs:['c',1],brick:['c',1],bricks:['c',1],bag:['c',1],bags:['c',1],roll:['c',1],rolls:['c',1],jar:['c',1],jars:['c',1],plate:['c',1],plates:['c',1]};
+const unitOf=u=>UNITS[(u||'').toLowerCase()];
+function convert(n,from,to){const a=unitOf(from),b=unitOf(to);if(!a||!b||a[0]!==b[0])return null;
+  if(a[0]==='c'){const s=w=>w.toLowerCase().replace(/s$/,'');if(s(from)!==s(to)&&!['ea','pc'].includes(s(from))&&!['ea','pc'].includes(s(to)))return null}
+  return n*a[1]/b[1]}
+function parseIng(line){const t=line.trim(),m=t.match(/^[~≈]?\s*(\d+\s+\d+\/\d+|\d+\/\d+|\d*\.?\d+)\s*([A-Za-z]+)?\.?\s+(.+)$/);
+  if(!m)return{text:t,amt:null,name:t};let a=m[1];
+  const amt=a.includes(' ')?(+a.split(' ')[0])+(+a.split(' ')[1].split('/')[0])/(+a.split(' ')[1].split('/')[1]):a.includes('/')?(+a.split('/')[0])/(+a.split('/')[1]):+a;
+  let unit=m[2]||'',name=m[3];if(unit&&!unitOf(unit)){name=unit+' '+name;unit=''}
+  return{text:t,amt,unit,name}}
+function matchSupply(name){const n=(name||'').toLowerCase();let best=null,bs=0;
+  for(const s of DB.supplies){const toks=s.name.toLowerCase().replace(/[^a-z0-9 ]/g,' ').split(/\s+/).filter(t=>t.length>=4);if(!toks.length)continue;
+    const sc=toks.filter(t=>n.includes(t)).length/toks.length;if(sc>bs){bs=sc;best=s}}
+  return bs===1?best:null}
+function scaledList(r,scale,withSwitches){const ings=(r.ingredients||'').split('\n').filter(l=>l.trim()).map(parseIng);
+  return ings.map((g,i)=>{if(g.amt==null)return row({t:esc(g.text),s:'Not scaled'});
+    const amt=g.amt*scale,s=matchSupply(g.name),conv=s?convert(amt,g.unit||s.unit,s.unit):null;
+    const sub=s?(conv!=null?`${esc(s.name)}: ${num(s.qty??0)} → <b>${fmtAmt((+s.qty||0)-conv)}</b> ${esc(s.unit||'')}`:`${esc(s.name)} is in ${esc(s.unit||'?')} — can’t convert`):'';
+    return row({t:`<b>${fmtAmt(amt)}${g.unit?' '+esc(g.unit):''}</b> ${esc(g.name)}`,s:sub,v:withSwitches&&s&&conv!=null?`<input type="checkbox" class="sw" data-ing="${i}" checked aria-label="Subtract from inventory">`:''})}).join('')}
+function recipePicker(then){const rs=DB.recipes.filter(r=>r.ingredients);sheetPush(()=>({title:'Choose a Recipe',body:group(rs.map(r=>row({ic:'book',col:C.indigo,t:esc(r.name),s:esc([r.kind,r.makesQty?`makes ${num(r.makesQty)} ${r.makesUnit||''}`:''].filter(Boolean).join(' · ')),fn:()=>then(r.id)})).join(''),'Recipes')+group(row({t:'Add batch without a recipe',cls:'btn',fn:()=>editItem('substrates',null,{})}))}))}
+function mixFn(rid){let amt=null;return()=>{const r=find('recipes',rid);if(amt==null)amt=+r.makesQty||1;const base=+r.makesQty||1;
+  const n=DB.substrates.filter(b=>b.recipeId===rid).length+1;
+  return{title:'Mix a Batch',left:{label:'Cancel',fn:sheetBack},right:{label:'Save',fn:()=>{
+      const name=$('#mx_name').value.trim()||`${r.name} #${n}`;amt=+$('#mx_amt').value||amt;const sc=amt/base;
+      const b={id:uid(),created:today(),name,recipeId:rid,qty:num(amt),unit:r.makesUnit||'',treatment:$('#mx_tr').value||r.treatment||'',process:r.process||'',treated:$('#mx_dt').value||today(),status:'Ready',method:r.treatment==='Sterilized'?'Pressure cooker':r.treatment==='Pasteurized'?'Bucket tek':''};
+      const ings=(r.ingredients||'').split('\n').filter(l=>l.trim()).map(parseIng);const used=[];
+      $$('#sheet [data-ing]').forEach(sw=>{if(!sw.checked)return;const g=ings[+sw.dataset.ing],s=matchSupply(g.name),c=s&&convert(g.amt*sc,g.unit||s.unit,s.unit);
+        if(s&&c!=null){s.qty=num((+s.qty||0)-c);(s.log=s.log||[]).push({date:b.treated,delta:-num(c),note:'Mixed '+name});used.push(s.name)}});
+      DB.substrates.push(b);changed();STACK.pop();sheetPush(detailFn('substrates',b.id));toast(`Batch saved${used.length?` · subtracted ${used.length} ingredient${used.length>1?'s':''} from Inventory`:''}`)}},
+    body:`<div class="hero" style="padding-bottom:14px">${tile('book',C.indigo,48)}<h2 style="margin-top:8px;font-size:20px">${esc(r.name)}</h2><div class="hs">Recipe makes ${num(base)} ${esc(r.makesUnit||'')}</div></div>
+    <div class="sec"><div class="grp"><label class="frow"><span>Batch name</span><input id="mx_name" value="${esc(`${r.name} #${n}`)}"></label><label class="frow"><span>Amount to make</span><input id="mx_amt" type="number" inputmode="decimal" step="any" value="${num(amt)}"><em>${esc(r.makesUnit||'')}</em></label><label class="frow"><span>Treatment</span><select id="mx_tr">${['Pasteurized','Sterilized','None'].map(o=>`<option ${o===r.treatment?'selected':''}>${o}</option>`).join('')}</select>${chevron()}</label><label class="frow"><span>Treated on</span><input id="mx_dt" type="date" value="${today()}"></label></div></div>
+    <div class="sec"><div class="sh"><span>Ingredients · <span id="mx_sc">×${fmtAmt(amt/base)}</span></span></div><div class="grp" id="mx_list">${scaledList(r,amt/base,true)}</div><div class="sf">Switches subtract that ingredient from Inventory when you save.</div></div>`,
+    mount:()=>{$('#mx_amt').addEventListener('input',e=>{const v=+e.target.value;if(v>0){amt=v;$('#mx_list').innerHTML=scaledList(r,v/base,true);$('#mx_sc').textContent='×'+fmtAmt(v/base)}})}}}}
+function scaleFn(rid){let id=rid,amt=null;return()=>{const rs=DB.recipes.filter(r=>r.ingredients&&r.makesQty);if(!id&&rs[0])id=rs[0].id;const r=find('recipes',id);
+  if(!r)return{title:'Recipe Scaler',body:emptyState('book',C.indigo,'No recipes to scale','Add a recipe with ingredients and a “Makes” amount.')};
+  if(amt==null)amt=+r.makesQty;
+  return{title:'Recipe Scaler',body:`<div class="sec"><div class="grp"><label class="frow"><span>Recipe</span><select id="sc_r">${rs.map(x=>`<option value="${x.id}" ${x.id===id?'selected':''}>${esc(x.name)}</option>`).join('')}</select>${chevron()}</label><label class="frow"><span>I want</span><input id="sc_amt" type="number" inputmode="decimal" step="any" value="${num(amt)}"><em>${esc(r.makesUnit||'')}</em></label></div></div><div class="sec"><div class="sh"><span>You need</span></div><div class="grp" id="sc_list">${scaledList(r,amt/r.makesQty,false)}</div></div>`+group(row({t:'Mix this batch',cls:'btn',fn:()=>sheetPush(mixFn(id))})),
+    mount:()=>{$('#sc_r').onchange=e=>{id=e.target.value;amt=null;refreshSheet()};$('#sc_amt').addEventListener('input',e=>{const v=+e.target.value;if(v>0){amt=v;$('#sc_list').innerHTML=scaledList(r,v/r.makesQty,false)}})}}}}
+function ratioFn(){let spawn=2,ratio=3;return()=>({title:'Spawn Ratio',body:`<div class="hero">${tile('layers',C.brown,56)}</div><div class="sec"><div class="grp"><label class="frow"><span>Spawn</span><input id="rt_s" type="number" inputmode="decimal" step="any" value="${spawn}"><em>qt</em></label><label class="frow"><span>Ratio</span><select id="rt_r">${[1,2,3,4,5].map(n=>`<option value="${n}" ${n===ratio?'selected':''}>1 : ${n}</option>`).join('')}</select>${chevron()}</label></div></div><div class="sec"><div class="grp" id="rt_out"></div><div class="sf">By volume. Monotubs usually get 4–6" of bulk.</div></div>`+group(row({t:'What ratio should I use?',fn:()=>showInfo('spawnratio')})),
+  mount:()=>{const upd=()=>{spawn=+$('#rt_s').value||0;ratio=+$('#rt_r').value;$('#rt_out').innerHTML=row({t:'Substrate needed',v:`<b style="color:var(--tx)">${fmtAmt(spawn*ratio)} qt</b>`})+row({t:'Total in the tub',v:fmtAmt(spawn*(ratio+1))+' qt'})};$('#rt_s').addEventListener('input',upd);$('#rt_r').onchange=upd;upd()}})}
+function beFn(){return()=>({title:'BE Calculator',body:`<div class="hero">${tile('scale',C.indigo,56)}</div><div class="sec"><div class="grp"><label class="frow"><span>Dry substrate</span><input id="be_d" type="number" inputmode="decimal" step="any" placeholder="0"><em>g</em></label><label class="frow"><span>Fresh harvest</span><input id="be_w" type="number" inputmode="decimal" step="any" placeholder="0"><em>g</em></label></div></div><div class="sec"><div class="grp" id="be_out">${row({t:'Biological efficiency',v:'—'})}</div></div>`+group(row({t:'What is BE?',fn:()=>showInfo('be')})),
+  mount:()=>{const upd=()=>{const d=+$('#be_d').value,w=+$('#be_w').value;$('#be_out').innerHTML=row({t:'Biological efficiency',v:d>0&&w>0?`<b style="color:var(--tx)">${Math.round(w/d*100)}%</b>`:'—'})};$('#be_d').addEventListener('input',upd);$('#be_w').addEventListener('input',upd)}})}
+
+/* ---------- dry stock ---------- */
+function stockFn(spId){return()=>{const m=stockBy(),hs=DB.harvests.filter(h=>(h.speciesId||'')===spId&&h.toStock!=='No'&&h.dry),ls=DB.stocklog.filter(s=>(s.speciesId||'')===spId);
+  const items=[...hs.map(h=>({d:h.date,g:+h.dry,t:`Harvest${h.flush?' · flush '+h.flush:''}`,fn:()=>openDetail('harvests',h.id)})),...ls.map(s=>({d:s.date,g:+s.delta,t:s.note||'Stock change',fn:()=>editItem('stocklog',s)}))].sort((a,b)=>(b.d||'').localeCompare(a.d||''));
+  const use=sign=>sheetPush(formFn({title:sign<0?'Use Dry Stock':'Add Dry Stock',isNew:true,values:{},fields:[{k:'amt',l:'Amount (g)',t:'number',req:1},{k:'date',l:'Date',t:'date',def:'today'},{k:'note',l:'Note',ph:sign<0?'Cooked, tea, gave to club…':'Starting stock'}],focus:'amt',onSave:v=>{DB.stocklog.push({id:uid(),created:today(),date:v.date||today(),speciesId:spId,delta:sign*Math.abs(v.amt),note:v.note});changed();sheetBack()}}));
+  return{title:'Dry Stock',body:`<div class="hero">${tile('scale',C.teal,60)}<h2 style="margin-top:10px">${esc(sp(spId)||'Unassigned')}</h2><div class="hs">in the kitchen</div></div><div class="mts">${mt('scale',C.teal,'On hand',fmtG(m[spId]||0),'right now',()=>showInfo('drystock'))}${mt('basket',C.pink,'From harvests',fmtG(sum(hs,'dry')),plural(hs.length,'harvest'),()=>spId?openDetail('species',spId):showInfo('drystock'))}</div><div class="acts"><button class="ab" ${on(()=>use(-1))}>${icon('minus',24)}<span>Use some</span></button><button class="ab" ${on(()=>use(1))}>${icon('plus',24)}<span>Add stock</span></button></div>`+group(items.map(i=>row({t:esc(i.t),s:fmtDate(i.d),v:`<span style="color:${i.g<0?'var(--red)':'var(--tint)'}">${i.g>0?'+':''}${fmtG(i.g)}</span>`,fn:i.fn})).join('')||row({t:'Nothing yet'}),'History')}}}
+
+/* ---------- past grows + CSV ---------- */
+function pastGrowFn(preset={}){const fl=[{date:'',wet:'',dry:''}];let st={...preset};
+  const flushRows=()=>fl.map((f,i)=>`<div class="sh" style="padding-top:${i?14:0}px"><span>Flush ${i+1}</span>${fl.length>1?`<button class="ib" style="color:var(--red)" data-rmfl="${i}">Remove</button>`:''}</div><div class="grp" style="margin-bottom:4px"><label class="frow"><span>Date</span><input type="date" data-fl="${i}:date" value="${f.date}"></label><label class="frow"><span>Wet (g)</span><input type="number" inputmode="decimal" step="any" data-fl="${i}:wet" value="${f.wet}" placeholder="0"></label><label class="frow"><span>Dry (g)</span><input type="number" inputmode="decimal" step="any" data-fl="${i}:dry" value="${f.dry}" placeholder="optional"></label></div>`).join('');
+  const fields=[{k:'name',l:'Name',ph:'Tub 3 — spring'},{k:'speciesId',l:'Species',t:'species',req:1},{k:'container',l:'Container',t:'select',o:['Monotub','Shoebox','Bag','Bucket','Tray','Other'],def:'Monotub'},{k:'contents',l:'Substrate',ph:'CVG, Masters mix…'},{k:'spawned',l:'Spawned',t:'date'},{k:'finished',l:'Finished',t:'date'},{k:'outcome',l:'Outcome',t:'select',o:['Harvested','Contaminated','Failed / abandoned'],def:'Harvested'},{k:'dryWeight',l:'Dry substrate (g)',t:'number',ph:'optional, for BE'}];
+  const fn=()=>({title:'Add Past Grow',left:{label:'Cancel',fn:sheetBack},right:{label:'Save',fn:()=>{
+      const v=readForm(fields);if(!v)return;const notes=$('#pg_notes').value.trim(),toStock=$('#pg_stock').checked?'Yes':'No';
+      const t={id:uid(),created:today(),name:v.name||`Past grow · ${fmtDate(v.finished||v.spawned||today())}`,speciesId:v.speciesId,container:v.container,contents:v.contents,spawned:v.spawned,finished:v.finished,dryWeight:v.dryWeight,status:v.outcome==='Harvested'?'Done':'Contaminated',outcome:v.outcome,notes,past:true};
+      DB.tubs.push(t);let n=0;
+      fl.forEach((f,i)=>{if(!(+f.wet)&&!(+f.dry))return;n++;DB.harvests.push({id:uid(),created:today(),date:f.date||v.finished||v.spawned||today(),tubId:t.id,speciesId:t.speciesId,flush:i+1,wet:+f.wet||null,dry:+f.dry||null,toStock,past:true})});
+      changed();STACK.pop();sheetPush(detailFn('tubs',t.id));toast(`Past grow added with ${plural(n,'harvest')} — it’s in your stats`)}},
+    body:`<div class="sf" style="margin:-4px 0 14px;padding:0 4px">Add a grow from before Cultivate so your all-time stats are complete.</div><form id="frm">${formGroups(fields,st,true)}</form><div class="sec" id="pg_fl">${flushRows()}</div>${group(row({t:'Add another flush',cls:'btn',fn:()=>{saveSt();fl.push({date:'',wet:'',dry:''});refreshSheet()}}))}<div class="sec"><div class="grp"><label class="frow"><span>Add dry to kitchen stock</span><input type="checkbox" class="sw" id="pg_stock"></label></div><div class="sf">Leave off for grows you already ate or gave away.</div></div><div class="sec"><div class="grp"><div class="fta"><span>Notes</span><textarea id="pg_notes" rows="3"></textarea></div></div></div>`,
+    mount:()=>{bindSpeciesNew();$$('#sheet [data-fl]').forEach(el=>el.addEventListener('input',()=>{const[i,k]=el.dataset.fl.split(':');fl[+i][k]=el.value}));$$('#sheet [data-rmfl]').forEach(b=>b.onclick=e=>{e.preventDefault();saveSt();fl.splice(+b.dataset.rmfl,1);refreshSheet()})}});
+  function saveSt(){fields.forEach(f=>{const el=$('#f_'+f.k);if(el)st[f.k]=el.value})}
+  return fn}
+function parseCSV(t){const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
+  if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
+  else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}
+  if(f!==''||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(v=>v.trim()))}
+function normDate(s){s=(s||'').trim();if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;const m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return`${y}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`}const d=new Date(s);return isNaN(d)?today():ymd(d)}
+async function importCSV(text){const rows=parseCSV(text);if(rows.length<2)return toast('That CSV has no rows.');
+  const h=rows[0].map(x=>x.trim().toLowerCase()),col=k=>h.findIndex(x=>x===k||x.startsWith(k));
+  const ix={date:col('date'),species:col('species'),tub:col('tub'),flush:col('flush'),wet:col('wet'),dry:col('dry'),notes:col('note')};
+  if(ix.date<0||(ix.wet<0&&ix.dry<0))return toast('CSV needs at least date and wet_g or dry_g columns.');
+  const data=rows.slice(1);if(!confirm(`Import ${plural(data.length,'harvest')} into your stats? (A snapshot is saved first.)`))return;
+  await snapshot('pre-import');let made=0;
+  for(const r of data){const g=i=>i>=0?(r[i]||'').trim():'';const sn=g(ix.species);let s=sn&&DB.species.find(x=>x.name.toLowerCase()===sn.toLowerCase());
+    if(sn&&!s){s={id:uid(),created:today(),name:sn};DB.species.push(s)}
+    const tn=g(ix.tub);let t=tn&&DB.tubs.find(x=>x.name.toLowerCase()===tn.toLowerCase());
+    if(tn&&!t){t={id:uid(),created:today(),name:tn,speciesId:s&&s.id,status:'Done',past:true,container:'Monotub'};DB.tubs.push(t)}
+    const d=normDate(g(ix.date));if(t){if(!t.spawned||d<t.spawned)t.spawned=t.spawned&&t.spawned<d?t.spawned:d;if(!t.finished||d>t.finished)t.finished=d}
+    DB.harvests.push({id:uid(),created:today(),date:d,speciesId:s&&s.id,tubId:t&&t.id,flush:+g(ix.flush)||null,wet:+g(ix.wet)||null,dry:+g(ix.dry)||null,notes:g(ix.notes),toStock:'No',past:true});made++}
+  changed();toast(`Imported ${plural(made,'harvest')} ✓`)}
+$('#impcsv').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{importCSV(String(r.result));e.target.value=''};r.readAsText(f)});
+
+/* ---------- main tabs ---------- */
+const TABS=[{k:'home',l:'Dashboard',i:'home'},{k:'grows',l:'Grows',i:'mushroom',subs:[['spawn','Spawn'],['tubs','Tubs'],['plates','Agar']]},{k:'substrate',l:'Substrate',i:'layers',subs:[['batches','Batches'],['recipes','Recipes'],['tools','Tools']]},{k:'inv',l:'Inventory',i:'box',subs:[['supplies','Supplies'],['equipment','Equipment'],['dry','Dry Stock']]},{k:'stats',l:'Stats',i:'chart',subs:[['overview','Overview'],['history','History'],['species','Species']]}];
+let UI={tab:'home',sub:{grows:'spawn',substrate:'batches',inv:'supplies',stats:'overview'}};
+try{const u=JSON.parse(localStorage.getItem('cultivate.ui2'))||{};if(TABS.some(t=>t.k===u.tab))UI.tab=u.tab;Object.assign(UI.sub,u.sub||{})}catch(e){}
+const saveUI=()=>{try{localStorage.setItem('cultivate.ui2',JSON.stringify(UI))}catch(e){}};
+function go(tab,sub){UI.tab=tab;if(sub)UI.sub[tab]=sub;saveUI();sheetClose();render();scrollTo(0,0)}
+function changed(){save();render()}
+const navBtn=(ic,fn,label)=>`<button class="nbtn" ${on(fn)} aria-label="${label}">${icon(ic,20,2.2)}</button>`;
+function addMenu(){actionSheet('Add',[{label:'Harvest',fn:()=>editItem('harvests')},{label:'Grain jar / bag',fn:()=>editItem('spawn')},{label:'Tub',fn:()=>editItem('tubs')},{label:'Agar plate / culture',fn:()=>editItem('plates')},{label:'Substrate batch',fn:()=>recipePicker(id=>sheetPush(mixFn(id)))},{label:'Past grow',fn:()=>sheetOpen(pastGrowFn())},{label:'Supply',fn:()=>editItem('supplies')},{label:'Equipment',fn:()=>editItem('equipment')},{label:'Recipe',fn:()=>editItem('recipes')}])}
+function plusFor(){const t=UI.tab,s=UI.sub[t];
+  if(t==='home')return addMenu();
+  if(t==='grows')return editItem(s);
+  if(t==='substrate')return s==='recipes'?editItem('recipes'):recipePicker(id=>sheetPush(mixFn(id)));
+  if(t==='inv')return s==='dry'?editItem('stocklog'):editItem(s);
+  if(s==='species')return editItem('species');
+  actionSheet('Add to stats',[{label:'Log a harvest',fn:()=>editItem('harvests')},{label:'Add a past grow',fn:()=>sheetOpen(pastGrowFn())},{label:'Import harvests (CSV)',fn:()=>$('#impcsv').click()}])}
+function render(){
+  const t=TABS.find(t=>t.k===UI.tab)||TABS[0];
+  $('#navT').textContent=t.l;
+  $('#navL').innerHTML=t.k==='home'||t.k==='stats'?navBtn('gear',()=>sheetOpen(settingsFn),'Settings'):'';
+  $('#navR').innerHTML=t.k==='substrate'&&UI.sub.substrate==='tools'?'':navBtn('plus',plusFor,'Add');
+  $('#tabs').innerHTML=TABS.map(x=>`<button data-tab="${x.k}" class="${x.k===t.k?'on':''}">${icon(x.i,26,1.6)}<span>${x.l}</span></button>`).join('');
+  let h=`<h1 class="lt">${t.l}</h1>`;
+  if(t.k==='home')h+=`<div class="lsub">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</div>`;
+  if(t.subs)h+=`<div class="seg">${t.subs.map(([k,l])=>`<button ${on(()=>{UI.sub[t.k]=k;saveUI();render()})} class="${UI.sub[t.k]===k?'on':''}" data-sub="${k}">${l}</button>`).join('')}</div>`;
+  h+=({home:viewHome,grows:viewGrows,substrate:viewSubstrate,inv:viewInv,stats:viewStats})[t.k]();
+  $('#view').innerHTML=h;
+}
+window.addEventListener('scroll',()=>$('#nav').classList.toggle('solid',scrollY>34),{passive:true});
+function installBanner(){
+  const standalone=matchMedia('(display-mode: standalone)').matches||navigator.standalone;
+  if(standalone||localStorage.getItem('cultivate.nobanner'))return'';
+  return group(row({ic:'down',col:C.blue,t:'Add to Home Screen',s:'Works offline and keeps your data safe',fn:()=>showInfo('install',group(row({t:'Don’t show this again',cls:'btn',fn:()=>{localStorage.setItem('cultivate.nobanner','1');sheetClose();render()}})))}))}
+function viewHome(){
+  const jars=DB.spawn.filter(j=>(j.status||'Colonizing')==='Colonizing'),tubs=DB.tubs.filter(t=>['Colonizing','Fruiting','Resting'].includes(t.status||'Colonizing')),fr=tubs.filter(t=>t.status==='Fruiting');
+  let h=installBanner();
+  h+=`<div class="mts">${mt('jar',C.orange,'Colonizing',jars.length,plural(jars.reduce((a,j)=>a+(+j.count||1),0),'jar'),()=>go('grows','spawn'))}${mt('tub',C.green,'Tubs',tubs.length,`${fr.length} fruiting`,()=>go('grows','tubs'))}${mt('scale',C.teal,'Dry Stock',fmtG(totalStock()),'in the kitchen',()=>go('inv','dry'))}${mt('basket',C.pink,'Lifetime',fmtG(sum(DB.harvests,'dry')),`${plural(DB.harvests.length,'harvest')} · dry`,()=>go('stats','overview'))}</div>`;
+  const a=alerts();
+  h+=group(a.length?a.map(x=>row({ic:x.ic,col:x.lvl,t:esc(x.tx),s:esc(x.s||''),fn:x.fn||(()=>openDetail(x.c,x.id))})).join(''):row({ic:'check',col:C.green,t:'All caught up',s:'Nothing needs you right now',fn:()=>showInfo('attention')}),'Needs Attention',null,'attention');
+  const items=[...jars.map(x=>['spawn',x]),...tubs.filter(t=>(t.status||'Colonizing')==='Colonizing').map(x=>['tubs',x])];
+  h+=group(items.length?items.map(([c,x])=>{const did=entriesFor(x.id).some(j=>j.date===today()&&j.pct!=null&&j.pct!=='');const st=startOf(c,x);
+    return`<div class="row wi" ${on(()=>openDetail(c,x.id))} data-id="${x.id}">${tile(META[c].ic,META[c].col)}<div class="rt"><div class="t1">${esc(title(c,x))}</div><div class="t2">${esc([sp(x.speciesId),st?'day '+daysSince(st):''].filter(Boolean).join(' · '))}<br>${did?`<span class="done">✓ Logged today · </span>`:''}${esc(etaText(c,x))}</div></div><input class="qi" type="number" inputmode="numeric" min="0" max="100" placeholder="%" id="q_${x.id}" aria-label="Percent colonized"><button class="qb" data-quick="${c}:${x.id}">Log</button></div>`}).join(''):row({ic:'jar',col:C.gray,t:'Nothing colonizing',s:'Add grain spawn to start',fn:()=>editItem('spawn')}),'Daily Check',items.length?'Type today’s % colonized and tap Log. Predictions improve with every check.':'','predictor');
+  if(fr.length)h+=group(fr.map(t=>tubRow(t)).join(''),'Fruiting');
+  const rd=DB.substrates.filter(s=>['Ready','Partly used'].includes(s.status));
+  if(rd.length)h+=group(rd.map(batchRow).join(''),'Substrate Ready');
+  const qa=[['basket',C.pink,'Log Harvest',()=>editItem('harvests')],['jar',C.orange,'New Jar',()=>editItem('spawn')],['tub',C.green,'New Tub',()=>editItem('tubs')],['layers',C.brown,'Mix Substrate',()=>recipePicker(id=>sheetPush(mixFn(id)))],['bottle',C.blue,'Log Supply Use',()=>supplyPicker()],['history',C.indigo,'Past Grow',()=>sheetOpen(pastGrowFn())]];
+  h+=`<div class="sec"><div class="sh"><span>Quick Actions</span></div><div class="qa">${qa.map(([i,c,l,f])=>`<button ${on(f)}>${tile(i,c,38)}<span>${l}</span></button>`).join('')}</div></div>`;
+  return h}
+function supplyPicker(){sheetOpen(()=>({title:'Log Supply Use',body:group(DB.supplies.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(s=>row({ic:'bottle',col:C.blue,t:esc(s.name),v:s.qty==null?'—':`${num(s.qty)} ${esc(s.unit||'')}`,fn:()=>adjustSupply(s,-1)})).join(''),'Which supply?')}))}
+function listSplit(items,rowFn,activeHead,doneHead){const a=items.filter(isActive),d=items.filter(x=>!isActive(x));return group(a.map(rowFn).join(''),activeHead)+group(d.map(rowFn).join(''),doneHead)}
+function viewGrows(){const s=UI.sub.grows;
+  if(s==='spawn'){const it=DB.spawn.slice().sort(byDate('inoculated'));return it.length?listSplit(it,x=>growRow('spawn',x),'Colonizing','Finished'):emptyState('jar',C.orange,'No grain spawn yet','Add a jar or bag when you inoculate grain.','Add Grain Spawn',()=>editItem('spawn'))}
+  if(s==='tubs'){const it=DB.tubs.slice().sort(byDate('spawned'));return(it.length?listSplit(it,tubRow,'Active','Finished'):emptyState('tub',C.green,'No tubs yet','Spawn grain to bulk to start a tub.','Add a Tub',()=>editItem('tubs')))+group(row({t:'Add a past grow',cls:'btn',fn:()=>sheetOpen(pastGrowFn())}),'',`Grows from before Cultivate count toward your stats.`)}
+  const it=DB.plates.slice().sort(byDate('inoculated'));return it.length?listSplit(it,x=>growRow('plates',x),'Active','Used & finished'):emptyState('petri',C.purple,'No agar or cultures','Track plates, slants and liquid cultures.','Add a Plate',()=>editItem('plates'))}
+function viewSubstrate(){const s=UI.sub.substrate;
+  if(s==='batches'){const it=DB.substrates.slice().sort(byDate('treated')),ready=it.filter(b=>['Ready','Partly used'].includes(b.status)),rest=it.filter(b=>!['Ready','Partly used'].includes(b.status));
+    const tot=ready.reduce((a,b)=>{const u=b.unit||'';a[u]=(a[u]||0)+(+b.qty||0);return a},{});
+    return`<div class="mts">${mt('layers',C.brown,'Ready',ready.length,Object.entries(tot).map(([u,q])=>`${fmtAmt(q)} ${esc(u)}`).join(' · ')||'batches',()=>sheetOpen(()=>({title:'Ready to Use',body:group(ready.map(batchRow).join('')||row({t:'Nothing ready',s:'Mix a batch from a recipe'}),'Substrate batches')})))}${mt('thermo',C.orange,'Use soon',ready.filter(subWarn).length,'pasteurized & aging',()=>showInfo('pasteurized'))}</div>`
+      +group(row({ic:'plus',col:C.green,t:'Mix a batch from a recipe',s:'Scales it and subtracts ingredients from Inventory',fn:()=>recipePicker(id=>sheetPush(mixFn(id)))}))
+      +`<div id="rdy"></div>`+(it.length?group(ready.map(batchRow).join(''),'Ready to use')+group(rest.map(batchRow).join(''),'History'):emptyState('layers',C.brown,'No substrate batches yet','Mix one from a recipe and Cultivate tracks its age, what’s left and which tubs it went into.'))}
+  if(s==='recipes'){const kinds=[...new Set(DB.recipes.map(r=>r.kind||'Other'))];return kinds.map(k=>group(DB.recipes.filter(r=>(r.kind||'Other')===k).sort((a,b)=>a.name.localeCompare(b.name)).map(r=>row({ic:'book',col:C.indigo,id:r.id,k:'recipes',t:esc(r.name),s:esc([r.makesQty?`makes ${num(r.makesQty)} ${r.makesUnit||''}`:'',r.treatment].filter(Boolean).join(' · ')),fn:()=>openDetail('recipes',r.id)})).join(''),esc(k))).join('')+group(row({t:'New recipe',cls:'btn',fn:()=>editItem('recipes')}))}
+  return group(row({ic:'calc',col:C.indigo,t:'Recipe scaler',s:'Any amount of any recipe',fn:()=>sheetOpen(scaleFn())})+row({ic:'layers',col:C.brown,t:'Spawn ratio',s:'How much substrate for your spawn',fn:()=>sheetOpen(ratioFn())})+row({ic:'scale',col:C.purple,t:'BE calculator',s:'Biological efficiency of a grow',fn:()=>sheetOpen(beFn())}),'Calculators')
+   +group(row({ic:'drop',col:C.blue,t:'Field capacity',fn:()=>showInfo('fieldcap')})+row({ic:'thermo',col:C.orange,t:'Pasteurization',fn:()=>showInfo('pasteurized')})+row({ic:'flame',col:C.red,t:'Sterilization',fn:()=>showInfo('sterilized')})+row({ic:'layers',col:C.brown,t:'Spawn ratios',fn:()=>showInfo('spawnratio')})+row({ic:'chart',col:C.indigo,t:'Biological efficiency',fn:()=>showInfo('be')}),'Guides')}
+function viewInv(){const s=UI.sub.inv;
+  if(s==='supplies'){const cats=[...new Set(DB.supplies.map(x=>x.category||'Other'))].sort(),low=DB.supplies.filter(isLow);
+    return(low.length?group(low.map(x=>row({ic:'alert',col:C.orange,t:esc(x.name),s:`${num(x.qty)} ${esc(x.unit||'')} left — reorder`,fn:()=>openDetail('supplies',x.id)})).join(''),'Running Low'):'')
+      +cats.map(c=>group(DB.supplies.filter(x=>(x.category||'Other')===c).sort((a,b)=>a.name.localeCompare(b.name)).map(x=>row({ic:'bottle',col:isLow(x)?C.orange:C.blue,id:x.id,k:'supplies',t:esc(x.name),s:x.qty==null?'Tap to count':'',v:x.qty==null?'—':`${num(x.qty)} ${esc(x.unit||'')}`,fn:()=>openDetail('supplies',x.id)})).join(''),esc(c))).join('')
+      +(DB.supplies.length?'':emptyState('bottle',C.blue,'No supplies','Track isopropyl, gloves, agar, grain…','Add Supply',()=>editItem('supplies')))}
+  if(s==='equipment')return DB.equipment.length?group(DB.equipment.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(x=>row({ic:'wrench',col:x.status==='Needs attention'?C.orange:x.status==='Retired'?C.gray:C.gray,id:x.id,k:'equipment',t:esc(x.name),s:esc([x.type,x.serviced?'cleaned '+rel(x.serviced):''].filter(Boolean).join(' · ')),v:x.status&&x.status!=='Good'?pill(x.status):'',fn:()=>openDetail('equipment',x.id)})).join(''),'Your gear','Tap a tool for how-to notes, condition and cleaning log.'):emptyState('wrench',C.gray,'No equipment','Add your SAB, flow hood, pressure cooker…','Add Equipment',()=>editItem('equipment'));
+  const m=stockBy(),ids=Object.keys(m).filter(k=>Math.abs(m[k])>.001).sort((a,b)=>m[b]-m[a]);
+  return`<div class="mts">${mt('scale',C.teal,'On hand',fmtG(totalStock()),'all species',()=>showInfo('drystock'))}${mt('leaf',C.mint,'Species',ids.length,'in stock',()=>go('stats','species'))}</div>`
+   +group(ids.map(k=>row({ic:'leaf',col:C.mint,t:esc(sp(k)||'Unassigned'),v:fmtG(m[k]),fn:()=>sheetOpen(stockFn(k))})).join('')||row({ic:'scale',col:C.gray,t:'No dry stock yet',s:'Dry weights from harvests land here',fn:()=>showInfo('drystock')}),'In the kitchen',null,'drystock')
+   +group(row({t:'Add or use stock',cls:'btn',fn:()=>editItem('stocklog')}))}
+function viewStats(){const s=UI.sub.stats,H=DB.harvests;
+  if(s==='overview'){const fin=DB.tubs.filter(t=>['Done','Contaminated'].includes(t.status)),ok=fin.filter(t=>t.status==='Done').length,bes=DB.tubs.map(be).filter(v=>v!=null);
+    return`<div class="mts">${mt('drop',C.blue,'Lifetime wet',fmtG(sum(H,'wet')),'all harvests',()=>sheetOpen(breakdownFn('wet')))}${mt('basket',C.pink,'Lifetime dry',fmtG(sum(H,'dry')),'all harvests',()=>sheetOpen(breakdownFn('dry')))}${mt('flag',C.orange,'Harvests',H.length,'flushes picked',()=>sheetOpen(breakdownFn('count')))}${mt('tub',C.green,'Grows',DB.tubs.length,`${DB.tubs.filter(t=>t.past).length} past`,()=>go('stats','history'))}${mt('scale',C.indigo,'Avg BE',bes.length?Math.round(bes.reduce((a,b)=>a+b,0)/bes.length)+'%':'—',bes.length?plural(bes.length,'grow'):'add dry weights',()=>showInfo('be'))}${mt('check',C.green,'Success',fin.length?Math.round(ok/fin.length*100)+'%':'—',fin.length?`${ok} of ${fin.length} grows`:'no finished grows',()=>showInfo('success'))}</div>`
+     +monthCard()+group(speciesTotals().map(([id,hs])=>row({ic:'leaf',col:C.mint,t:esc(sp(id)||'Unassigned'),s:`${plural(hs.length,'harvest')} · ${fmtG(sum(hs,'wet'))} wet`,v:fmtG(sum(hs,'dry')),fn:()=>id?openDetail('species',id):sheetOpen(stockFn(''))})).join('')||row({t:'No harvests yet',s:'Log one, add a past grow, or import a CSV',fn:plusFor}),'By species')}
+  if(s==='history'){const ts=DB.tubs.slice().sort((a,b)=>(b.finished||b.spawned||'').localeCompare(a.finished||a.spawned||''));
+    return group(row({ic:'history',col:C.indigo,t:'Add a past grow',s:'Grows from before Cultivate',fn:()=>sheetOpen(pastGrowFn())})+row({ic:'up',col:C.teal,t:'Import harvests from CSV',s:'date, species, tub, flush, wet_g, dry_g',fn:()=>actionSheet('Import CSV',[{label:'Choose file…',fn:()=>$('#impcsv').click()},{label:'What format?',fn:()=>showInfo('csv')}])})+row({ic:'basket',col:C.pink,t:'Log a harvest',fn:()=>editItem('harvests')}),'Add to your history')
+      +group(ts.map(tubRow).join(''),'All grows')+group(H.slice().sort(byDate('date')).slice(0,100).map(harvestRow).join(''),'Harvest log',H.length>100?`Showing latest 100 of ${H.length}.`:'')}
+  return group(DB.species.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(x=>{const hs=H.filter(h=>h.speciesId===x.id);return row({ic:'leaf',col:C.mint,id:x.id,k:'species',t:esc(x.name),s:`<i>${esc(x.latin||'')}</i>`,v:hs.length?fmtG(sum(hs,'dry')):'',fn:()=>openDetail('species',x.id)})}).join(''),'Species')+group(row({t:'Add species',cls:'btn',fn:()=>editItem('species')}))}
+function speciesTotals(){const m={};DB.harvests.forEach(h=>{(m[h.speciesId||'']=m[h.speciesId||'']||[]).push(h)});return Object.entries(m).sort((a,b)=>sum(b[1],'dry')-sum(a[1],'dry'))}
+function monthCard(){const now=new Date(),ms=[];for(let i=11;i>=0;i--){const d=new Date(now.getFullYear(),now.getMonth()-i,1);ms.push({k:ymd(d).slice(0,7),l:d.toLocaleDateString(undefined,{month:'narrow'}),n:d.toLocaleDateString(undefined,{month:'long',year:'numeric'})})}
+  const vals=ms.map(m=>sum(DB.harvests.filter(h=>(h.date||'').startsWith(m.k)),'dry')),max=Math.max(1,...vals),W=330,H=130,bw=(W-20)/12;
+  let svg=`<svg class="chart" viewBox="0 0 ${W} ${H}">`;
+  ms.forEach((m,i)=>{const h=vals[i]/max*(H-34),x=10+i*bw;svg+=`<g ${on(()=>sheetPush(monthFn(m)))} style="cursor:pointer"><rect x="${x}" y="0" width="${bw}" height="${H}" fill="transparent"/><rect x="${x+bw*.2}" y="${H-20-Math.max(h,vals[i]?3:1.5)}" width="${bw*.6}" height="${Math.max(h,vals[i]?3:1.5)}" rx="3" style="fill:${vals[i]?'var(--tintf)':'var(--fill2)'}"/><text x="${x+bw/2}" y="${H-5}" text-anchor="middle" font-size="10" style="fill:var(--mu)">${m.l}</text></g>`});
+  svg+='</svg>';
+  return`<div class="sec"><div class="sh"><span>Dry harvest · last 12 months</span></div><div class="card" style="margin-bottom:0;cursor:default"><div class="ch"><span>${fmtG(vals.reduce((a,b)=>a+b,0))}</span><span class="mu">tap a month</span></div>${svg}</div></div>`}
+function monthFn(m){return()=>{const hs=DB.harvests.filter(h=>(h.date||'').startsWith(m.k)).sort(byDate('date'));return{title:m.n,body:`<div class="mts">${mt('drop',C.blue,'Wet',fmtG(sum(hs,'wet')),plural(hs.length,'harvest'),()=>showInfo('dryratio'))}${mt('basket',C.pink,'Dry',fmtG(sum(hs,'dry')),m.n,()=>showInfo('lifetime'))}</div>`+group(hs.map(harvestRow).join('')||row({t:'No harvests this month'}),'Harvests')}}}
+function breakdownFn(kind){return()=>{const H=DB.harvests,val=hs=>kind==='count'?hs.length:fmtG(sum(hs,kind));const yrs={};H.forEach(h=>{const y=(h.date||'').slice(0,4)||'—';(yrs[y]=yrs[y]||[]).push(h)});
+  return{title:kind==='count'?'Harvests':kind==='wet'?'Lifetime Wet':'Lifetime Dry',body:`<div class="hero">${tile(kind==='wet'?'drop':kind==='dry'?'basket':'flag',kind==='wet'?C.blue:kind==='dry'?C.pink:C.orange,60)}<h2 style="margin-top:10px">${val(H)}</h2><div class="hs">all time</div></div>`
+   +group(speciesTotals().map(([id,hs])=>row({ic:'leaf',col:C.mint,t:esc(sp(id)||'Unassigned'),v:val(hs),fn:()=>id?openDetail('species',id):sheetPush(stockFn(''))})).join(''),'By species')
+   +group(Object.keys(yrs).sort().reverse().map(y=>row({ic:'cal',col:C.red,t:y,s:plural(yrs[y].length,'harvest'),v:val(yrs[y]),fn:()=>sheetPush(()=>({title:y,body:group(yrs[y].slice().sort(byDate('date')).map(harvestRow).join(''),'Harvests in '+y)}))})).join(''),'By year')}}}
+
+/* ---------- settings ---------- */
+function settingsFn(){const st=S(),hb=st.hostBackup!==false;
+  const num2=(k,l,u,info)=>`<label class="frow"><span>${l}</span><input type="number" inputmode="numeric" data-set="${k}" value="${st[k]}"><em>${u}</em><button class="ib" style="margin-left:6px" ${on(()=>showInfo(info))} aria-label="About">${icon('info',20)}</button></label>`;
+  return{title:'Settings',body:
+   `<div class="sec"><div class="sh"><span>Grow settings</span></div><div class="grp">${num2('shakeAt','Shake & break at','%','shake')}${num2('pastWarn','Pasteurized warning','days','pasteurized')}</div></div>`
+   +group(`<div id="appStatus">${statusHTML('<span class="t2">checking…</span>')}</div>`+row({t:'Check for updates',cls:'btn',fn:()=>checkUpdates(true)})+row({ic:'refresh',col:C.green,t:'How updates work',fn:()=>showInfo('updates')}),'App & updates')
+   +group(row({ic:'shield',col:C.green,t:'Mirror copy',s:'Every save · on this iPhone',fn:()=>showInfo('mirror')})
+     +row({ic:'history',col:C.blue,t:'Snapshots',s:'<span id="snapInfo">…</span>',fn:()=>sheetPush(snapshotsFn())})
+     +`<div class="row wi">${tile('pc',C.indigo)}<div class="rt"><div class="t1">PC backup</div><div class="t2">${hb?(st.lastHostBackup?'Last '+rel(st.lastHostBackup):'Not yet'):'Off'} · daily</div></div><input type="checkbox" class="sw" data-toggle="hostBackup" ${hb?'checked':''} aria-label="PC backups"></div>`
+     +row({t:'Back up to PC now',cls:'btn',fn:DO.hostnow})+row({t:'Restore from a PC backup',cls:'btn',fn:()=>sheetPush(hostBackupsFn())})
+     +row({ic:'down',col:C.orange,t:'Export backup file',s:st.lastBackup?'Last '+rel(st.lastBackup):'Never',fn:DO.export})+row({t:'Restore from a file',cls:'btn',fn:DO.import})+row({ic:'info',col:C.gray,t:'About backups',fn:()=>showInfo('hostbackup')}),'Backups','Your data lives on this iPhone, with copies in four places.')
+   +group(row({ic:'file',col:C.teal,t:'Export harvests (CSV)',fn:DO.csv})+row({ic:'up',col:C.teal,t:'Import harvests (CSV)',fn:()=>$('#impcsv').click()})+row({ic:'history',col:C.indigo,t:'Add a past grow',fn:()=>sheetPush(pastGrowFn())}),'Data')
+   +group(row({t:'Erase all data',cls:'danger',fn:DO.wipe}),'','A snapshot is kept so you can undo.')
+   +group(row({t:'Version',v:'v'+esc(APP_VERSION),fn:()=>showInfo('updates')})+row({t:'Items tracked',v:String(COLS.reduce((a,c)=>a+DB[c].length,0)),fn:()=>{sheetClose();go('stats','overview')}}),'About'),
+   mount:settingsAsync}}
+async function settingsAsync(){
+  if(!$('#appStatus'))return;
+  let srv='<span class="t2">checking…</span>';$('#appStatus').innerHTML=statusHTML(srv);
+  try{const r=await fetchT('api/status',{},5000);const j=await r.json();srv=`<span class="ok">Online</span> · v${esc(j.version)}`}catch(e){srv='Not reachable'}
+  if($('#appStatus'))$('#appStatus').innerHTML=statusHTML(srv);
+  const snaps=((await safe(IDB.snaps()))||[]).sort((a,b)=>b.ts-a.ts);
+  if($('#snapInfo'))$('#snapInfo').textContent=snaps.length?`${plural(snaps.length,'snapshot')} · latest ${new Date(snaps[0].ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'})}`:'None yet';
+}
+function statusHTML(srv){return row({ic:'pc',col:C.indigo,t:'Your PC',s:srv,fn:()=>showInfo('hostbackup')})+row({t:'Last update check',v:lastCheck?new Date(lastCheck).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'—',fn:()=>checkUpdates(true)})+(SWSTATE&&SWSTATE.previous?row({t:'Fallback version kept',v:'v'+esc(SWSTATE.previous),fn:()=>showInfo('updates')}):'')}
+function snapshotsFn(){let snaps=null;return()=>({title:'Snapshots',body:`<div id="snl2">${group(row({t:'Loading…'}))}</div>`,mount:async()=>{snaps=snaps||((await safe(IDB.snaps()))||[]).sort((a,b)=>b.ts-a.ts);
+  $('#snl2').innerHTML=group(snaps.map(s=>row({ic:'history',col:C.blue,id:s.id,k:'snap',t:new Date(s.ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),s:`${esc(s.reason)} · v${esc(s.version)}<br>${esc(s.counts||'')}`,fn:()=>actionSheet('Restore this snapshot?',[{label:'Restore',danger:1,fn:async()=>{const d=parseData(s.data);if(!d)return toast('That snapshot is unreadable.');await replaceData(d,'pre-restore');sheetClose();toast('✅ Snapshot restored')}}])})).join('')||row({t:'None yet'}),'On this iPhone','Saved daily and before every update, restore, import or erase. Your current data is snapshotted before any restore.');
+  $('#snl2').innerHTML+=group(row({t:'Take a snapshot now',cls:'btn',fn:DO.snapnow}))}})}
+function hostBackupsFn(){let list=null,err=false;return()=>({title:'PC Backups',body:`<div id="hbl">${group(row({t:'Loading…'}))}</div>`,mount:async()=>{
+  if(!list&&!err){try{list=await (await fetchT('api/backups',{},6000)).json()}catch(e){err=true}}
+  $('#hbl').innerHTML=err?emptyState('pc',C.gray,'PC not reachable','Connect to Tailscale with your PC on, then try again.'):group(list.map(b=>row({ic:'pc',col:C.indigo,k:'hb',id:b.name,t:new Date(b.mtime*1000).toLocaleString([], {month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}),s:Math.round(b.size/1024)+' KB',fn:()=>actionSheet('Replace data on this iPhone with this backup?',[{label:'Restore',danger:1,fn:async()=>{try{const j=await (await fetchT('api/backups/'+encodeURIComponent(b.name),{},10000)).json();const d=parseData(j.data||j);if(!d)throw 0;await replaceData(d,'pre-restore');sheetClose();toast('✅ Restored from PC backup')}catch(e){toast('Could not restore that backup.')}}}])})).join('')||row({t:'No PC backups yet'}),'On your PC')}})}
+
+/* ---------- actions ---------- */
+function download(name,text,type){
+  const blob=new Blob([text],{type}),file=new File([blob],name,{type});
+  if(navigator.canShare&&navigator.canShare({files:[file]}))return navigator.share({files:[file],title:name}).then(()=>true).catch(()=>false);
+  const a=document.createElement('a');a.href=URL.createObjectURL(blob);a.download=name;document.body.appendChild(a);a.click();a.remove();return Promise.resolve(true)}
+const DO={
+  export:()=>download(`cultivate-backup-${today()}.json`,JSON.stringify(DB),'application/json').then(ok=>{if(ok){S().lastBackup=today();save();render();refreshSheet()}}),
+  csv:()=>{const rows=[['date','species','tub','flush','wet_g','dry_g','notes'],...DB.harvests.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(h=>[h.date,sp(h.speciesId),nm('tubs',h.tubId),h.flush??'',h.wet??'',h.dry??'',h.notes||''])];
+    download(`cultivate-harvests-${today()}.csv`,rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n'),'text/csv')},
+  import:()=>$('#imp').click(),
+  wipe:()=>{if(confirm('Erase ALL Cultivate data on this iPhone? A snapshot is kept so you can undo.')&&prompt('Type ERASE to confirm')==='ERASE'){replaceData(seed(),'pre-wipe').then(()=>{sheetClose();toast('Erased. Undo from Settings → Snapshots.')})}},
+  snapnow:async()=>{toast((await snapshot('manual'))?'📸 Snapshot saved on this iPhone':'Snapshot failed');refreshSheet()},
+  hostnow:async()=>{toast('Backing up to your PC…',0);toast((await hostBackup(true))?'✅ Backed up to your PC':'PC not reachable — try again at home.');refreshSheet()}
+};
+$('#imp').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{try{const d=JSON.parse(r.result);if(!validData(d)&&!(d&&validData(d.data)))throw 0;if(confirm('Replace everything on this iPhone with this backup? (A snapshot of your current data is saved first.)')){replaceData(d.data&&validData(d.data)?d.data:d,'pre-import').then(()=>{sheetClose();toast('✅ Restored from file')})}}catch(err){toast('That file doesn’t look like a Cultivate backup.')}e.target.value=''};r.readAsText(f)});
+
+/* ---------- global input ---------- */
+function quickLog(b){const[c,id]=b.dataset.quick.split(':'),x=find(c,id),inp=$('#q_'+id),v=inp.value.trim();if(v===''){inp.focus();return}
+  const pct=Math.max(0,Math.min(100,Number(v)));DB.journal.push({id:uid(),ref:id,refCol:c,t:Date.now(),date:today(),pct,note:''});
+  if(c==='spawn'&&pct>=100&&(x.status||'Colonizing')==='Colonizing')x.status='Fully colonized';inp.blur();changed();toast(`${esc(title(c,x))}: ${pct}% logged`)}
+document.addEventListener('click',e=>{
+  const q=e.target.closest('[data-quick]');if(q){quickLog(q);return}
+  if(e.target.closest('input,select,textarea'))return;
+  const t=e.target.closest('[data-fn],[data-tab]');if(!t)return;
+  if(t.dataset.tab){if(UI.tab===t.dataset.tab){scrollTo({top:0,behavior:'smooth'})}else go(t.dataset.tab);return}
+  const f=FN.get(+t.dataset.fn);if(f){e.preventDefault();f(e)}
+});
+document.addEventListener('change',e=>{const d=e.target.dataset||{};
+  if(d.set){const v=Number(e.target.value);if(!Number.isNaN(v)){S()[d.set]=v;save();render()}}
+  if(d.toggle){S()[d.toggle]=e.target.checked;save();toast(e.target.checked?'PC backups on':'PC backups off')}});
+document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id&&e.target.id.startsWith('q_')){e.preventDefault();e.target.nextElementSibling.click()}if(e.key==='Escape'){closeAS();sheetClose()}});
+/* ---------- toast ---------- */
+let toastT;function toast(msg,ms=4500){const t=$('#toast');t.innerHTML=msg;t.className='show';clearTimeout(toastT);if(ms)toastT=setTimeout(()=>t.className='',ms)}
+$('#toast').addEventListener('click',()=>$('#toast').className='');
+
+/* ---------- self-update ---------- */
+const canSW=()=>'serviceWorker'in navigator&&(location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname));
+let REG=null,applying=false,reloading=false,SWSTATE=null,lastCheck=null;
+function swPost(msg){const c=navigator.serviceWorker&&navigator.serviceWorker.controller;if(c)c.postMessage(msg)}
+async function setupSW(){
+  if(!canSW())return;
+  try{REG=await navigator.serviceWorker.register('sw.js',{updateViaCache:'none'})}catch(e){console.warn('SW register failed',e);return}
+  navigator.serviceWorker.addEventListener('controllerchange',()=>{if(applying&&!reloading){reloading=true;location.reload()}else swPost({type:'booted',version:APP_VERSION})});
+  navigator.serviceWorker.addEventListener('message',e=>{const m=e.data||{};if(m.type==='state'){SWSTATE=m.state;onSWState()}});
+  const watch=w=>w&&w.addEventListener('statechange',()=>{if(w.state==='installed')maybeApply()});
+  REG.addEventListener('updatefound',()=>watch(REG.installing));watch(REG.installing);
+  navigator.serviceWorker.ready.then(r=>{const sw=navigator.serviceWorker.controller||r.active;if(sw){sw.postMessage({type:'booted',version:APP_VERSION});sw.postMessage({type:'getState'})}});
+  maybeApply();
+  document.addEventListener('visibilitychange',()=>{if(document.visibilityState==='visible')checkUpdates(false)});
+  setInterval(()=>checkUpdates(false),30*60*1000);
+  setTimeout(()=>checkUpdates(false),1500);
+}
+function onSWState(){
+  if(SWSTATE&&SWSTATE.rolledBack&&!SWSTATE.rollbackAck){toast(`⚠️ Update v${esc(SWSTATE.rolledBack)} failed to start, so Cultivate went back to v${esc(APP_VERSION)}. Your data is safe.`,10000);swPost({type:'ackRollback'})}
+  settingsAsync();
+}
+function maybeApply(){if(REG&&REG.waiting&&navigator.serviceWorker.controller)applyUpdate()}
+const busy=()=>STACK.length>0||$('#as').classList.contains('on')||(document.activeElement&&document.activeElement.matches('input,textarea,select'));
+async function applyUpdate(){
+  if(applying)return;
+  if(busy()){setTimeout(applyUpdate,3000);return} // never interrupt you mid-entry
+  applying=true;toast('⬇️ Installing update… (backing up first)',0);
+  await snapshot('pre-update');await mirrorNow();await hostBackup(true);
+  try{localStorage.setItem('cultivate.updatedFrom',APP_VERSION)}catch(e){}
+  const w=REG.waiting;if(!w){applying=false;return}
+  w.postMessage({type:'skipWaiting'});
+  setTimeout(()=>{if(!reloading){reloading=true;location.reload()}},6000);
+}
+async function checkUpdates(manual){
+  if(!REG){if(manual)toast(canSW()?'Updates not ready yet — try again in a moment.':'Updates need the installed app (https).');return}
+  try{await withTimeout(REG.update(),15000);lastCheck=Date.now()}catch(e){if(manual)toast('Couldn’t reach your PC — you’re away from home or it’s off. The app works fine without it.');return}
+  if(manual){if(REG.installing||REG.waiting)toast('⬇️ Update found — installing…',0);else toast(`✅ You’re on the latest version (v${APP_VERSION})`)}
+  maybeApply();settingsAsync();
+}
+async function afterUpdateNotice(){
+  let from=null;try{from=localStorage.getItem('cultivate.updatedFrom');localStorage.removeItem('cultivate.updatedFrom')}catch(e){}
+  if(!from||from===APP_VERSION)return;
+  let notes='';try{const v=await (await fetch('version.json')).json();if(v.version===APP_VERSION&&v.notes)notes='<br><small>'+esc(v.notes)+'</small>'}catch(e){}
+  toast(`✅ Updated to v${esc(APP_VERSION)}${notes}`,9000);
+}
+
+
+/* ---------- starter data ---------- */
+function seed(){
+  const d=normalize({v:SCHEMA}),t=today(),mk=(c,o)=>d[c].push(Object.assign({id:uid(),created:t},o));
+  mk('species',{name:'Blue oyster',latin:'Pleurotus ostreatus var. columbinus',notes:'Colonize ~75°F. Fruit 55–70°F with high humidity and lots of fresh air. Fast and forgiving.'});
+  mk('species',{name:"Lion's mane",latin:'Hericium erinaceus',notes:'Prefers supplemented hardwood (Masters mix). Fruit ~60–70°F, high humidity. Bruises easily.'});
+  [['Isopropyl alcohol 70%','Sanitation','mL',500],['Nitrile gloves','Sanitation','ea',20],['Agar powder','Agar','g',null],['Light malt extract','Agar','g',null],['Petri dishes','Lab consumables','ea',null],['Micropore tape','Lab consumables','rolls',null],['Filter patch bags','Bags & jars','ea',null],['Rye berries','Grain','lb',null],['Coco coir','Substrate','bricks',null],['Vermiculite','Substrate','qt',null],['Gypsum','Substrate','g',null],['Hardwood pellets','Substrate','lb',null],['Soy hull pellets','Substrate','lb',null],['Wheat bran','Substrate','lb',null]]
+    .forEach(([name,category,unit,lowAt])=>mk('supplies',{name,category,unit,qty:null,lowAt,log:[]}));
+  mk('equipment',{name:'Still air box',type:'Still air box',status:'Good',notes:'Clear tote with two ~4" arm holes. Wipe inside with 70% iso, then let the air settle 5–10 min before working. Move slowly and keep work low and inside the box. Fine for agar and grain work without a flow hood.'});
+  mk('equipment',{name:'Laminar flow hood',type:'Laminar flow hood',status:'Good',notes:'Run 15–20 min before working. Keep your work between the filter and your hands — nothing upstream of open plates or jars. Wipe the bench with 70% iso. Check the pre-filter regularly; test by leaving an open agar plate in front of it (it should stay clean).'});
+  mk('equipment',{name:'Pressure cooker',type:'Pressure cooker',status:'Good',notes:'Grain ~90 min and agar ~30–45 min at 15 PSI. Below 15 PSI the temperature is lower, so it isn’t reliably sterile — extend times a lot and expect more contams.'});
+  mk('equipment',{name:'X-Acto knife / scalpel',type:'Tool',status:'Good',notes:'Flame until red-hot, cool a few seconds (or touch to agar) before cutting. Swap blades when dull.'});
+  mk('equipment',{name:'Digital scale',type:'Scale',status:'Good',notes:'Use for dry/wet harvest weights, substrate dry weight (for BE) and agar ingredients.'});
+  mk('recipes',{name:'CVG',kind:'Bulk substrate',makesQty:12,makesUnit:'qt',treatment:'Pasteurized',process:'Bucket tek · boiling water, lid on, 6–8 h',ingredients:'1 brick coco coir (650 g)\n2 qt vermiculite\n150 g gypsum (≈ 1 cup)\n4.5 qt boiling water',steps:'1. Put coir, vermiculite and gypsum in a 5-gal bucket.\n2. Pour in the boiling water, mix, snap the lid on.\n3. Leave 6–8 hours until cool (bucket pasteurization).\n4. Check field capacity: squeeze hard — only a few drops.',notes:'Pasteurized, not sterile — use within a few days.'});
+  mk('recipes',{name:'Masters mix',kind:'Supplemented',makesQty:5,makesUnit:'bags',treatment:'Sterilized',process:'15 PSI · 2.5–3 h',ingredients:'5 lb hardwood pellets\n5 lb soy hull pellets\n6 qt water',steps:'1. Mix pellets with water and let them break down.\n2. Fluff, check field capacity.\n3. Fill filter patch bags (~4.5 lb each), fold tops.\n4. Pressure cook 2.5–3 h at 15 PSI.',notes:'Great for oysters and lion’s mane. Needs real sterilization.'});
+  mk('recipes',{name:'Supplemented hardwood',kind:'Supplemented',makesQty:5,makesUnit:'bags',treatment:'Sterilized',process:'15 PSI · 2.5 h',ingredients:'8 lb hardwood pellets\n2 lb wheat bran\n6 qt water',steps:'1. Hydrate pellets, mix in bran.\n2. Bring to field capacity.\n3. Bag and pressure cook 2.5 h at 15 PSI.',notes:''});
+  mk('recipes',{name:'Pasteurized straw',kind:'Bulk substrate',makesQty:20,makesUnit:'qt',treatment:'Pasteurized',process:'Hot water · 160–170°F for 1–2 h',ingredients:'2 lb chopped wheat straw\nWater to cover',steps:'1. Chop straw to 2–4" pieces.\n2. Submerge in 160–170°F water for 1–2 hours.\n3. Drain and cool to room temperature before spawning.',notes:'Classic oyster substrate.'});
+  mk('recipes',{name:'Rye grain jars',kind:'Grain',makesQty:4,makesUnit:'qt jars',treatment:'Sterilized',process:'15 PSI · 90 min',ingredients:'1.6 lb rye berries (≈ 1 cup per jar)\n1 g gypsum per jar (optional)',steps:'1. Rinse until the water runs clear.\n2. Soak 12–24 h (optional).\n3. Simmer 10–15 min — no split kernels.\n4. Drain and steam-dry until the surface is dry.\n5. Fill jars ⅔, filter lids on.\n6. Pressure cook 90 min at 15 PSI.',notes:'Shake & break at ~25–30% colonization.'});
+  mk('recipes',{name:'MEA agar',kind:'Agar',makesQty:20,makesUnit:'plates',treatment:'Sterilized',process:'15 PSI · 30 min',ingredients:'500 mL water\n10 g agar powder\n10 g light malt extract\n1 g nutritional yeast (optional)',steps:'1. Mix in a media bottle, loosen lid / foil cap.\n2. Pressure cook 30 min at 15 PSI.\n3. Cool to ~120°F, pour ~25 mL per plate in the SAB or flow hood.\n4. Let set, store upside down.',notes:''});
+  mk('recipes',{name:'Casing layer',kind:'Casing',makesQty:4,makesUnit:'qt',treatment:'Pasteurized',process:'Boiling water, covered until cool',ingredients:'2 qt coco coir (hydrated)\n2 qt vermiculite\n1 tsp hydrated lime',steps:'1. Mix and hydrate to field capacity.\n2. Pasteurize with boiling water, covered.\n3. Spread ¼–½" over fully colonized bulk.',notes:''});
+  return d;
+}
+
+/* ---------- boot ---------- */
+(async function boot(){
+  const {d,src}=await loadData();
+  const needsMig=(+d.v||1)<SCHEMA&&src!=='new';
+  DB=d;if(needsMig){normalize(DB);await snapshot('pre-migration')}
+  DB=migrate(DB);save();
+  render();
+  window.__booted=true;
+  if(src==='mirror'||src==='snapshot')toast('🛟 Main storage was empty or damaged — recovered your data from the backup copy on this iPhone.',10000);
+  if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
+  await mirrorNow();
+  setupSW();afterUpdateNotice();
+  dailySnapshot().then(()=>hostBackup(false));
+})();
+</script>
+</body>
+</html>
