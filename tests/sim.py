@@ -278,7 +278,7 @@ pg.fill("#np1", PASS); pg.fill("#np2", PASS); pg.click("#npgo")
 RK = wait(lambda: pg.inner_text("#rkey").replace("\n", "").strip(), 20)
 check("recovery key shown (25 chars, 5 groups)", RK and re.fullmatch(r"([A-Z2-9]{5}-){4}[A-Z2-9]{5}", RK), RK)
 check("Continue disabled until 'I saved it' is checked", pg.is_disabled("#rkdone"))
-pg.check("#rksaved"); pg.click("#rkdone")
+pg.check("#rksaved"); pg.fill("#rkconfirm", RK[-5:]); pg.click("#rkdone")
 check("unlocked into the Dashboard", wait(lambda: unlocked(pg) and "Dashboard" in pg.inner_text("#view"), 15))
 check("offers Face ID after setup", wait(lambda: "Face ID" in pg.inner_text("#as"), 5))
 closesheet(pg)
@@ -288,7 +288,7 @@ check("starter recipe book + gear present (7 recipes, 5 tools)", pg.evaluate("DB
 check("daily snapshot taken", wait(lambda: "daily" in snaps(pg), 10))
 
 section("Grow workflow: jar → shake → tub → fruit → harvest")
-tab(pg, "home"); pg.click("#navR .nbtn"); as_pick(pg, "Grain jar / bag")
+tab(pg, "home"); pg.click("#navR .nbtn[aria-label=Add]"); as_pick(pg, "Grain jar / bag")
 pg.fill("#f_label", "BO rye #1")
 PROMPT["answer"] = "Golden oyster"
 pg.select_option("#f_speciesId", "__new")
@@ -351,7 +351,7 @@ views = [("home", None), ("grows", "spawn"), ("grows", "tubs"), ("grows", "plate
 PROMPT["answer"] = ""
 total = 0
 for t, s in views:
-    total += tap_everything(pg, f"closeAS();sheetClose();UI.tab='{t}';{f'UI.sub.{t}={chr(39)}{s}{chr(39)};' if s else ''}render();scrollTo(0,0)", "#nav [data-fn], #view [data-fn]", f"{t}{' / ' + s if s else ''} screen", errs)
+    total += tap_everything(pg, f"closeAS();sheetClose();S().gsDone=0;S().lastBackup=null;UI.tab='{t}';{f'UI.sub.{t}={chr(39)}{s}{chr(39)};' if s else ''}render();scrollTo(0,0)", "#nav [data-fn], #view [data-fn]", f"{t}{' / ' + s if s else ''} screen", errs)
 for c in ["spawn", "tubs", "plates", "substrates", "recipes", "species", "supplies", "equipment", "harvests"]:
     pg.evaluate("1") if unlocked(pg) else unlock(pg)
     xid = pg.evaluate(f"DB.{c}.length?DB.{c}[0].id:null")
@@ -453,7 +453,7 @@ section("Old unencrypted data gets encrypted")
 ctx3, pg3, errs3 = open_phone("iphone-legacy")
 pg3.goto(BASE); booted(pg3)
 pg3.evaluate("localStorage.setItem('cultivate.v1',JSON.stringify(Object.assign(seed(),{v:1,spawn:[{id:'x1',label:'Legacy jar BO rye #1',status:'Colonizing'}]})))")
-pg3.click("#wlnew"); pg3.fill("#np1", PASS); pg3.fill("#np2", PASS); pg3.click("#npgo"); wait(lambda: pg3.is_visible("#rksaved"), 20); pg3.check("#rksaved"); pg3.click("#rkdone")
+pg3.click("#wlnew"); pg3.fill("#np1", PASS); pg3.fill("#np2", PASS); pg3.click("#npgo"); wait(lambda: pg3.is_visible("#rksaved"), 20); rk3 = pg3.inner_text("#rkey").replace("\n", "").strip(); pg3.check("#rksaved"); pg3.fill("#rkconfirm", rk3[-5:]); pg3.click("#rkdone")
 check("legacy data adopted + migrated", wait(lambda: unlocked(pg3), 15) and pg3.evaluate("DB.spawn[0].label==='Legacy jar BO rye #1'&&DB.v===3"))
 pg3.wait_for_timeout(500)
 check("…and the unencrypted copy is gone", "Legacy jar" not in storage_dump(pg3) and pg3.evaluate("localStorage.getItem('cultivate.v1')===null"))

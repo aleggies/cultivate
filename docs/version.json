@@ -1,10 +1,10 @@
 {
-  "version": "2.0.0",
-  "released": "2026-12-03T14:50:41+00:00",
-  "notes": "Cultivate 2.0: encrypted on your iPhone (passcode, Face ID, recovery key), install from GitHub Pages, updates at the lock screen",
+  "version": "2.1.0",
+  "released": "2026-12-29T20:30:42+00:00",
+  "notes": "30 improvements: search, undo, safer deletes, drafts kept on auto-lock, passcode-guess limits, storage-failure protection, data check & repair, better CSV, accessibility",
   "files": {
-    "index.html": "bd53b5703431e7820452369ced02a8a07d153c20e471977936b33858d073cdd6",
-    "sw.js": "7c5751053e583c3e0b99c77acf32c4fb13a255dea06fd2b1e3667565d08519e6",
+    "index.html": "bb37d53153f6b86917c8bf86c88034a4974a76b450bf4e88514b6062ec4d8324",
+    "sw.js": "dce05e5e1371afd9180e261fa9a1523415838886f305dcde8b6203f9e486403f",
     "manifest.webmanifest": "4eaeb91b69b68ff1e93831231e0f8fae64c90f97c60a7639f786bfe6c46b5dc7",
     "icon-192.png": "54a406c991bd7675bfe3daa236caa9e341f13c70dc6e84fdf0ee3776917107e4",
     "icon-512.png": "0580fb6c58676f123db5f56c62e07ece4517c2958d5fd0abcfaa0e440a179dc3"

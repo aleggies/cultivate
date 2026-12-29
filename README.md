@@ -22,6 +22,13 @@ Claude ──push──▶ GitHub repo (docs/ folder) ──▶ GitHub Pages ─
 4. It installs **at the lock screen**, so it never interrupts you. It snapshots your (still encrypted) data first.
 5. If a new version fails to start, it **rolls back by itself**. A rescue screen also offers "go back" and "export encrypted backup".
 
+## Handy features
+- **Search** (magnifier, or press `/` on a keyboard) finds jars, tubs, recipes, supplies and journal notes.
+- **Undo** after deleting something. Deleting a species or recipe that's in use tells you what uses it.
+- **Unsaved changes** are never lost silently. Closing a form you typed in asks first, and if the app auto-locks mid-edit it offers to resume after you unlock (the draft is encrypted).
+- **Settings → Maintenance:** storage health, **Check & repair data**, and a local error log (no grow data, never sent anywhere).
+- Works with VoiceOver and keyboards, respects Reduce Motion, and shows a badge on the app icon for things that need you.
+
 ## Backups
 | Layer | When | Where |
 |---|---|---|

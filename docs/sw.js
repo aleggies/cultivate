@@ -4,7 +4,7 @@
  * - If a new release fails to start 3 times (page never reports "booted"), it rolls back automatically.
  * - Serves everything from the phone's cache, so the app works with the server off.
  */
-const VERSION = '2.0.0'; // stamped by tools/release.py — must match version.json
+const VERSION = '2.1.0'; // stamped by tools/release.py — must match version.json
 const PREFIX = 'cultivate-rel-';
 const STATE_CACHE = 'cultivate-state';
 const STATE_KEY = '/__cultivate_state__';

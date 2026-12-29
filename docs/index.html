@@ -143,6 +143,14 @@ main{padding:calc(48px + env(safe-area-inset-top)) 16px calc(96px + env(safe-are
 .qb{border:0;background:var(--tintf);color:#fff;border-radius:999px;padding:6px 13px;font-weight:600;font-size:15px}
 .done{color:var(--tint)}
 .big{font-size:15px;line-height:1.45;letter-spacing:-.24px}
+/* accessibility & polish */
+[data-fn]:focus-visible,button:focus-visible,input:focus-visible,select:focus-visible{outline:3px solid var(--blue);outline-offset:-3px;border-radius:10px}
+[data-fn]:focus:not(:focus-visible){outline:none}
+.ib{min-width:44px;min-height:44px;margin:-13px -12px -13px 0;justify-content:center;align-items:center}
+#toast .tact{pointer-events:auto;border:0;background:var(--tintf);color:#fff;border-radius:999px;padding:6px 14px;font-weight:600;font-size:15px;margin-left:10px;float:right}
+#toast span{display:inline-block;padding-top:5px}
+body.veil main,body.veil #tabs,body.veil #nav,body.veil #sheet{filter:blur(24px);opacity:.4}
+@media (prefers-reduced-motion:reduce){*,*::before,*::after{transition-duration:.01ms!important;animation-duration:.01ms!important;scroll-behavior:auto!important}}
 /* lock screen */
 #lock{position:fixed;inset:0;z-index:70;background:var(--bg);display:none;overflow:auto;padding:calc(env(safe-area-inset-top) + 8vh) 28px calc(env(safe-area-inset-bottom) + 24px)}
 #lock.on{display:block}
@@ -175,7 +183,7 @@ body.locked main,body.locked #tabs,body.locked #nav{visibility:hidden}
 <div id="asov"></div><div id="as"></div>
 <input type="file" id="imp" accept="application/json,.json" hidden>
 <input type="file" id="impcsv" accept=".csv,text/csv" hidden>
-<div id="toast"></div>
+<div id="toast" role="status" aria-live="polite"></div>
 <script>
 /* Boot guard: runs before the app. If the app fails to start, show a rescue screen
    that can always export raw data and roll back to the previous version. */
@@ -225,7 +233,7 @@ const fmtG=g=>Math.abs(g)>=1000?num(g/1000)+' kg':Math.round(g*10)/10+' g';
 const plural=(n,w,p)=>`${n} ${n===1?w:(p||w+'s')}`;
 const fmtAmt=n=>n>=100?Math.round(n):n>=10?Math.round(n*10)/10:Math.round(n*100)/100;
 
-const APP_VERSION='2.0.0'; // stamped by tools/release.py
+const APP_VERSION='2.1.0'; // stamped by tools/release.py
 const SCHEMA=3;            // bump + add a MIGRATIONS step when the data shape changes (additive only)
 const KEY='cultivate.data', VKEY='cultivate.vault', LEGACY_KEY='cultivate.v1';
 const COLS=['species','supplies','equipment','recipes','substrates','plates','spawn','tubs','harvests','stocklog','journal'];
@@ -265,7 +273,10 @@ async function loadVault(){let v=null;try{v=JSON.parse(localStorage.getItem(VKEY
   if(!v||!v.pass){const m=await safe(IDB.get('vault'));try{v=m?JSON.parse(m):null}catch(e){v=null}if(v&&v.pass)try{localStorage.setItem(VKEY,JSON.stringify(v))}catch(e){}}
   return v&&v.pass?v:null}
 async function storeVault(){const s=JSON.stringify(VAULT);try{localStorage.setItem(VKEY,s)}catch(e){}await safe(IDB.put('vault',s))}
-async function encryptData(obj){const o=await seal(DEK,TE.encode(JSON.stringify(obj)),'cultivate-data');return JSON.stringify({c:'cultivate',v:1,...o})}
+let SAVE_SEQ=0;
+// ts/seq are kept outside the ciphertext so the newest of the two copies can be picked at startup
+async function encryptData(obj){const o=await seal(DEK,TE.encode(JSON.stringify(obj)),'cultivate-data');return JSON.stringify({c:'cultivate',v:1,ts:Date.now(),seq:++SAVE_SEQ,...o})}
+const envTs=env=>{try{return(JSON.parse(env).ts)||0}catch(e){return 0}};
 async function decryptData(env,key=DEK){try{const o=typeof env==='string'?JSON.parse(env):env;if(!o||o.c!=='cultivate')return null;return parseData(TD.decode(await unseal(key,o,'cultivate-data')))}catch(e){return null}}
 
 /* IndexedDB: second copy of the (encrypted) data + snapshots. Separate from localStorage on purpose. */
@@ -276,17 +287,27 @@ const IDB={db:null,
   keys(){return this.tx('kv','readonly',s=>s.getAllKeys())},
   snaps(){return this.tx('snaps','readonly',s=>s.getAll())},addSnap(x){return this.tx('snaps','readwrite',s=>s.put(x))},delSnap(id){return this.tx('snaps','readwrite',s=>s.delete(id))}};
 let saving=null,dirty=false;
+const HEALTH={mainOk:null,mirrorOk:null,lastMain:0,lastMirror:0,issue:''};
 function save(){if(!DEK||!DB)return;dirty=true;if(saving)return;
   saving=(async()=>{try{while(dirty){dirty=false;const env=await encryptData(DB);
-    try{localStorage.setItem(KEY,env)}catch(e){toast('⚠️ Phone storage problem — your mirror copy is still saving. Export a backup soon.',8000)}
-    await safe(IDB.put('db',env))}}finally{saving=null}})()}
+    try{localStorage.setItem(KEY,env);HEALTH.mainOk=true;HEALTH.lastMain=Date.now()}
+    catch(e){HEALTH.mainOk=false;HEALTH.issue=e.name||'write failed';
+      // never leave an older copy behind that could be loaded instead of newer data
+      try{localStorage.removeItem(KEY)}catch(e2){}
+      if(!HEALTH.warned){HEALTH.warned=1;toast('⚠️ Main storage is full or failing — saving to the backup copy instead. Export a backup soon.',9000)}}
+    const ok=await safe(IDB.put('db',env).then(()=>true));HEALTH.mirrorOk=!!ok;if(ok)HEALTH.lastMirror=Date.now()}}finally{saving=null}})()}
 async function flushSave(){while(saving)await saving}
 const mirrorNow=flushSave;
 async function loadData(){
   let raw=null;try{raw=localStorage.getItem(KEY)}catch(e){}
-  let d=await decryptData(raw);if(d)return{d,src:'local'};
+  const mir=await safe(IDB.get('db'));
+  const dl=await decryptData(raw),dm=await decryptData(mir);
+  // both readable: use whichever was saved last (main storage can fall behind if it ever failed to write)
+  if(dl&&dm)return envTs(mir)>envTs(raw)?{d:dm,src:'mirror-newer'}:{d:dl,src:'local'};
+  if(dl)return{d:dl,src:'local'};
   if(raw)await safe(IDB.put('corrupt-'+Date.now(),raw)); // keep anything unreadable, never throw it away
-  d=await decryptData(await safe(IDB.get('db')));if(d)return{d,src:'mirror'};
+  if(dm)return{d:dm,src:'mirror'};
+  let d;
   const snaps=((await safe(IDB.snaps()))||[]).sort((a,b)=>b.ts-a.ts);
   const hasContent=x=>['harvests','journal','spawn','tubs','substrates'].some(k=>(x[k]||[]).length);
   const dec=[];for(const s of snaps){const x=await decryptData(s.data);if(x)dec.push(x)}
@@ -301,7 +322,7 @@ async function purgePlaintext(){try{localStorage.removeItem(LEGACY_KEY)}catch(e)
   for(const s of (await safe(IDB.snaps()))||[]){if(parseData(s.data)){const x=parseData(s.data);s.data=await encryptData(x);delete s.counts;await safe(IDB.addSnap(s))}}
   for(const k of (await safe(IDB.keys()))||[]){if(String(k).startsWith('corrupt-')){const v=await safe(IDB.get(k));if(parseData(v))await safe(IDB.del(k))}}
   save();await flushSave()}
-const SNAP_KEEP={daily:14,'pre-update':10,'pre-restore':5,'pre-import':5,'pre-wipe':5,'pre-migration':5,manual:20};
+const SNAP_KEEP={'pre-repair':5,daily:14,'pre-update':10,'pre-restore':5,'pre-import':5,'pre-wipe':5,'pre-migration':5,manual:20};
 // Snapshots copy the encrypted data as-is, so they work even while the app is locked.
 async function snapshot(reason){
   try{if(DEK&&DB){save();await flushSave()}
@@ -364,6 +385,7 @@ const ICONS={
  minus:P('M5 12h14'),
  flag:P('M5 21V4')+P('M5 4h11l-2 4 2 4H5'),
  pc:'<rect x="3" y="4" width="18" height="12" rx="1.5"/>'+P('M9 20h6M12 16v4'),
+ search:'<circle cx="11" cy="11" r="6.5"/>'+P('M16 16l4.5 4.5'),
  lock:'<rect x="5" y="10.5" width="14" height="10" rx="2"/>'+P('M8 10.5V7.5a4 4 0 0 1 8 0v3'),
  key:'<circle cx="8" cy="14" r="4"/>'+P('M11 11l9-9M16.5 5.5l2.5 2.5M14 8l2 2'),
  face:P('M4 8V6a2 2 0 0 1 2-2h2M16 4h2a2 2 0 0 1 2 2v2M20 16v2a2 2 0 0 1-2 2h-2M8 20H6a2 2 0 0 1-2-2v-2M9 9.5v1M15 9.5v1M12 9.5v3.5h-1M9.5 16c1.5 1 3.5 1 5 0')
@@ -375,7 +397,7 @@ const META={spawn:{ic:'jar',col:C.orange},tubs:{ic:'tub',col:C.green},plates:{ic
 
 /* ---------- click registry: every tappable thing gets a function ---------- */
 const FN=new Map();let fnSeq=0;
-const on=f=>{const id=++fnSeq;FN.set(id,f);if(FN.size>6000)FN.delete(FN.keys().next().value);return`data-fn="${id}"`};
+const on=f=>{const id=++fnSeq;FN.set(id,f);if(FN.size>6000)FN.delete(FN.keys().next().value);return`data-fn="${id}" role="button" tabindex="0"`};
 const chevron=()=>`<span class="chev">${icon('chev',15,2.4)}</span>`;
 function row(o){return`<div class="row${o.ic?' wi':''}${o.cls?' '+o.cls:''}" ${o.fn?on(o.fn):''}${o.id?` data-id="${o.id}"`:''}${o.k?` data-k="${o.k}"`:''}>${o.ic?tile(o.ic,o.col):''}${o.cls==='btn'||o.cls==='danger'?`<div class="t1">${o.t}</div>`:`<div class="rt"><div class="t1">${o.t}</div>${o.s?`<div class="t2">${o.s}</div>`:''}${o.extra||''}</div>`}${o.v!=null&&o.v!==''?`<div class="rv">${o.v}</div>`:''}${o.fn&&o.chev!==false&&!o.cls?chevron():''}</div>`}
 function group(rows,head,foot,infoKey){if(!rows)return'';return`<div class="sec">${head?`<div class="sh"><span>${head}</span>${infoKey?`<button class="ib" ${on(()=>showInfo(infoKey))} aria-label="About ${esc(head)}">${icon('info',18)}</button>`:''}</div>`:''}<div class="grp">${rows}</div>${foot?`<div class="sf">${foot}</div>`:''}</div>`}
@@ -387,8 +409,8 @@ const emptyState=(ic,col,h,p,btn,fn)=>`<div class="empty">${tile(ic,col,56)}<h3>
 /* ---------- data model ---------- */
 const find=(c,id)=>DB[c].find(i=>i.id===id);
 const title=(c,x)=>x.name||x.label||(c==='harvests'?'Harvest · '+fmtDate(x.date):c==='stocklog'?(x.note||'Stock change'):'Untitled');
-const nm=(c,id)=>{const x=id&&find(c,id);return x?title(c,x):''};
-const sp=id=>nm('species',id);
+const nm=(c,id)=>{if(!id)return'';const x=find(c,id);return x?title(c,x):'(deleted)'};
+const sp=id=>id?(find('species',id)?nm('species',id):'Deleted species'):'';
 const S=()=>DB.settings;
 const INACTIVE=['Used','Done','Contaminated','Discarded','Retired','Spawned','Stored'];
 const isActive=x=>!INACTIVE.includes(x.status);
@@ -449,11 +471,12 @@ const CFG={
   actions:x=>[{l:'Log check',ic:'pencil',f:()=>logCheck('tubs',x)},{l:'Harvest',ic:'basket',f:()=>addHarvest(x)},...(x.cased||x.status!=='Colonizing'?[]:[{l:'Cased today',ic:'layers',f:()=>{x.cased=today();changed();refreshSheet()}}]),...(x.fruiting?[]:[{l:'Start fruiting',ic:'sprout',f:()=>{x.fruiting=today();x.status='Fruiting';changed();refreshSheet();toast('Fruiting conditions started')}}]),...(isActive(x)?[{l:'Finish grow',ic:'flag',f:()=>{x.finished=today();x.status='Done';changed();refreshSheet();toast('Grow finished — it’s in your stats')}}]:[])],
   history:x=>`<div id="tubh"></div>`+group(tubHarvests(x).sort(byDate('date')).map(h=>harvestRow(h)).join(''),'Harvests')+journalGroup('tubs',x,true)},
  harvests:{one:'Harvest',fields:[{k:'date',l:'Date',t:'date',def:'today',req:1},{k:'tubId',l:'From tub',t:'ref',c:'tubs'},{k:'speciesId',l:'Species',t:'species'},{k:'flush',l:'Flush #',t:'number'},{k:'wet',l:'Wet weight (g)',t:'number'},{k:'dry',l:'Dry weight (g)',t:'number'},{k:'toStock',l:'Add dry to stock',t:'select',o:['Yes','No'],def:'Yes'},{k:'notes',l:'Notes',t:'textarea'}],
+  validate:v=>v.wet!=null&&v.dry!=null&&+v.dry>+v.wet?'Dry weight can’t be more than wet weight':'',
   after:x=>{if(!x.speciesId&&x.tubId){const t=find('tubs',x.tubId);if(t)x.speciesId=t.speciesId}},
   sub:x=>esc([sp(x.speciesId),fmtDate(x.date)].filter(Boolean).join(' · ')),
   metrics:x=>[{ic:'drop',col:C.blue,l:'Wet',v:fmtG(+x.wet||0),s:x.flush?'flush '+x.flush:'',info:'dryratio'},{ic:'basket',col:C.pink,l:'Dry',v:x.dry!=null&&x.dry!==''?fmtG(+x.dry):'—',s:x.wet&&x.dry?Math.round(x.dry/x.wet*100)+'% of wet':'add when dried',fn:()=>editItem('harvests',x,null,'dry')}],
   actions:x=>[...(x.tubId?[{l:'Open tub',ic:'tub',f:()=>openDetail('tubs',x.tubId)}]:[]),...(x.speciesId?[{l:'Species',ic:'leaf',f:()=>openDetail('species',x.speciesId)}]:[]),{l:'Dry stock',ic:'scale',f:()=>sheetPush(stockFn(x.speciesId||''))}]},
- stocklog:{one:'Stock change',noDetail:1,fields:[{k:'date',l:'Date',t:'date',def:'today'},{k:'speciesId',l:'Species',t:'species',req:1},{k:'delta',l:'Change (g, − = used)',t:'number',req:1},{k:'note',l:'Note',ph:'Cooked, gave to club…'}]},
+ stocklog:{one:'Stock change',noDetail:1,fields:[{k:'date',l:'Date',t:'date',def:'today'},{k:'speciesId',l:'Species',t:'species',req:1},{k:'delta',l:'Change (g, − = used)',t:'number',req:1,neg:1},{k:'note',l:'Note',ph:'Cooked, gave to club…'}]},
  journal:{one:'Entry',noDetail:1,fields:[{k:'date',l:'Date',t:'date',req:1},{k:'pct',l:'Colonized %',t:'number'},{k:'note',l:'Observations',t:'textarea'}]}
 };
 const byDate=k=>(a,b)=>(b[k]||'').localeCompare(a[k]||'');
@@ -520,29 +543,41 @@ function alerts(){
   DB.substrates.forEach(x=>{if(subWarn(x))out.push({lvl:C.orange,ic:'layers',tx:`${x.name}: use soon`,s:`Pasteurized ${daysSince(x.treated)} days ago`,c:'substrates',id:x.id})});
   DB.equipment.forEach(x=>{if(x.status==='Needs attention')out.push({lvl:C.red,ic:'wrench',tx:`${x.name} needs attention`,s:'Tap to see notes',c:'equipment',id:x.id})});
   const hasData=DB.journal.length+DB.harvests.length+DB.spawn.length>0;
-  const lb=st.lastBackup;
-  if(hasData&&(!lb||daysSince(lb)>14))out.push({lvl:C.blue,ic:'shield',tx:'Export an encrypted backup',s:lb?`Last backup file ${rel(lb)} — save one to iCloud Drive`:'Save one to iCloud Drive or Files',fn:()=>sheetOpen(settingsFn)});
+  const lb=st.lastBackup,ch=+st.changes||0;
+  if(hasData&&ch>0&&(!lb||daysSince(lb)>14||ch>=60))out.push({lvl:C.blue,ic:'shield',tx:'Export an encrypted backup',s:`${plural(ch,'change')} since ${lb?'your last backup file ('+rel(lb)+')':'you started'} — save one to iCloud Drive`,fn:()=>sheetOpen(settingsFn)});
   return out;
 }
 
 /* ---------- sheets (stack navigation) ---------- */
-const STACK=[];
-function paint(keep){const sh=$('#sheet'),prev=keep&&$('#sbody')?$('#sbody').scrollTop:0;const v=STACK[STACK.length-1]();
-  const left=v.left||(STACK.length>1?{label:'Back',back:1,fn:sheetBack}:{label:'Done',fn:sheetClose});
+const STACK=[];let CUR=null;
+function paint(keep){const sh=$('#sheet'),prev=keep&&$('#sbody')?$('#sbody').scrollTop:0;const v=STACK[STACK.length-1]();CUR=v;
+  const left=v.left||(STACK.length>1?{label:'Back',back:1,fn:userBack}:{label:'Done',fn:userClose});
   sh.innerHTML=`<div class="grab"></div><div class="snav" id="snav"><button class="nb l" id="snl">${left.back?icon('back',20,2.4):''}${esc(left.label)}</button><div class="nt">${esc(v.title||'')}</div><button class="nb r" id="snr">${v.right?esc(v.right.label):''}</button></div><div class="sbody" id="sbody">${v.body}</div>`;
   $('#snl').onclick=left.fn;if(v.right)$('#snr').onclick=v.right.fn;
   sh.classList.add('on');$('#ov').classList.add('on');if(keep)$('#sbody').scrollTop=prev;v.mount&&v.mount()}
-function sheetOpen(fn){STACK.length=0;STACK.push(fn);paint()}
+function sheetOpen(fn){STACK.length=0;STACK.push(fn);histOpen();paint()}
 function sheetPush(fn){if(!STACK.length)return sheetOpen(fn);STACK.push(fn);paint()}
 function sheetBack(){STACK.pop();STACK.length?paint():sheetClose()}
-function sheetClose(){STACK.length=0;$('#sheet').classList.remove('on');$('#ov').classList.remove('on');document.activeElement&&document.activeElement.blur&&document.activeElement.blur()}
+function sheetClose(){STACK.length=0;CUR=null;$('#sheet').classList.remove('on');$('#ov').classList.remove('on');document.activeElement&&document.activeElement.blur&&document.activeElement.blur();histClose()}
+const okToLeave=()=>!(CUR&&CUR.dirty&&CUR.dirty())||confirm('Discard your changes?');
+function userBack(){if(okToLeave())sheetBack()}
+function userClose(){if(okToLeave())sheetClose()}
+/* browser/Android back button closes the top sheet instead of leaving the app */
+let histOn=false,histSkip=0;
+function histOpen(){if(!histOn){try{history.pushState({cultivateSheet:1},'');histOn=true}catch(e){}}}
+function histClose(){if(histOn){histOn=false;histSkip++;try{history.back()}catch(e){histSkip--}}}
+window.addEventListener('popstate',()=>{if(histSkip>0){histSkip--;return}
+  histOn=false;if($('#as').classList.contains('on')){closeAS();if(STACK.length)histOpen();return}
+  if(!STACK.length)return;
+  if(!okToLeave()){histOpen();return}
+  STACK.pop();if(STACK.length){histOpen();paint()}else{STACK.length=0;CUR=null;$('#sheet').classList.remove('on');$('#ov').classList.remove('on')}});
 const closeSheet=sheetClose;
 function refreshSheet(){if(STACK.length)paint(true)}
-$('#ov').addEventListener('click',sheetClose);
+$('#ov').addEventListener('click',userClose);
 (()=>{let y0=null,dy=0;const sh=$('#sheet');
   sh.addEventListener('touchstart',e=>{if(e.target.closest('#snav,.grab'))y0=e.touches[0].clientY},{passive:true});
   sh.addEventListener('touchmove',e=>{if(y0==null)return;dy=Math.max(0,e.touches[0].clientY-y0);sh.style.transition='none';sh.style.transform=`translateY(${dy}px)`},{passive:true});
-  sh.addEventListener('touchend',()=>{if(y0==null)return;sh.style.transition='';sh.style.transform='';if(dy>110)sheetClose();y0=null;dy=0});})();
+  sh.addEventListener('touchend',()=>{if(y0==null)return;sh.style.transition='';sh.style.transform='';if(dy>110)userClose();y0=null;dy=0});})();
 const openDetail=(c,id)=>CFG[c].noDetail?editItem(c,find(c,id)):sheetPush(detailFn(c,id));
 function scrollToId(id){const el=document.getElementById(id);el&&el.scrollIntoView({behavior:'smooth',block:'start'})}
 
@@ -578,6 +613,7 @@ const INFO={
  mirror:['shield',C.green,'Mirror copy','Every save is encrypted and written to two separate storage areas on this iPhone. If the main one is ever wiped or damaged, Cultivate restores from the mirror automatically.'],
  snapshots:['history',C.blue,'Snapshots','Encrypted copies of your data kept on this iPhone: one a day (14 kept), plus before every update, restore, import or erase.'],
  exportfile:['down',C.orange,'Encrypted backup files','Export saves an encrypted file you can keep in iCloud Drive, Files or AirDrop to another device. It opens only with your passcode or recovery key (the ones you had when you made it).\n\nTo move to a new iPhone: install Cultivate there, tap “Restore from a backup file” on the welcome screen and pick the file.'],
+ persist:['shield',C.teal,'Storage on iPhone','Cultivate keeps your encrypted data in Safari’s storage for this app. iOS protects it as long as Cultivate is on your Home Screen and you open it now and then.\n\nIf iOS ever clears it, restore from an exported backup file — that’s why the app reminds you to export one.'],
  security:['lock',C.blue,'How your data is protected','• Everything you enter is encrypted on this iPhone with AES-256-GCM before it’s saved — the main copy, the mirror, every snapshot and every backup file.\n• The encryption key is itself locked by your passcode (600,000 rounds of PBKDF2), your recovery key and, if you turn it on, Face ID.\n• Cultivate has no accounts, no server and no analytics. It never sends your data anywhere — the only thing it downloads is app updates.\n• Other people who install Cultivate get their own empty, separately encrypted app.\n\nIf you forget your passcode and lose your recovery key, the data can’t be recovered — not even by Claude.'],
  faceid:['face',C.green,'Face ID unlock','Face ID uses a passkey stored in your iCloud Keychain to unlock the encryption key. Your passcode and recovery key keep working too.\n\nThis needs a recent iOS. If your iPhone doesn’t support it yet, Cultivate tells you and you keep using your passcode.'],
  install:['down',C.blue,'Add to Home Screen','In Safari, tap the Share button, then “Add to Home Screen”. Open Cultivate from the icon from then on — the installed app works offline and keeps its own storage.'],
@@ -612,32 +648,54 @@ function formGroups(fields,values,isNew){
   const short=fields.filter(f=>f.t!=='textarea'),long=fields.filter(f=>f.t==='textarea');
   return`<div class="sec"><div class="grp">${short.map(f=>fieldHTML(f,v(f))).join('')}</div></div>`+long.map(f=>`<div class="sec"><div class="grp">${fieldHTML(f,v(f))}</div></div>`).join('');
 }
+const PAST_DATES=/^(date|inoculated|spawned|treated|poured|shaken|cased|fruiting|finished|serviced|acquired)$/;
+function fieldError(f,r){
+  if(f.t==='number'&&r!=null){if(Number.isNaN(r))return`${f.l} must be a number`;if(!f.neg&&r<0)return`${f.l} can’t be negative`;
+    if(f.k==='pct'&&r>100)return'Colonized % can’t be more than 100';if(Math.abs(r)>1e7)return`${f.l} looks too large`}
+  if(f.t==='date'&&r&&!/^\d{4}-\d{2}-\d{2}$/.test(r))return`${f.l} isn’t a valid date`;
+  return''}
 function readForm(fields){const v={};
   for(const f of fields){const el=$('#f_'+f.k);if(!el)continue;let r=el.value;if(r==='__new')r='';
-    if(f.t==='number')r=r.trim()===''?null:Number(r);else r=r.trim();
+    if(f.t==='number')r=r.trim()===''?null:Number(r.replace(',','.'));else r=r.trim();
     if(f.req&&(r===''||r==null||Number.isNaN(r))){toast(`${esc(f.l)} is required`);el.focus();return null}
-    if(Number.isNaN(r))r=null;v[f.k]=r}
+    const err=fieldError(f,r);if(err){toast('⚠️ '+esc(err));el.focus();return null}
+    v[f.k]=r}
+  const fut=fields.find(f=>f.t==='date'&&PAST_DATES.test(f.k)&&v[f.k]&&v[f.k]>addDays(today(),1));
+  if(fut&&!confirm(`${fut.l} is in the future (${fmtDate(v[fut.k])}). Save anyway?`)){$('#f_'+fut.k).focus();return null}
   return v}
 function bindSpeciesNew(){$$('#sheet select[data-species]').forEach(s=>s.addEventListener('change',()=>{if(s.value!=='__new')return;const n=prompt('New species — common name:');
   if(n&&n.trim()){const x={id:uid(),created:today(),name:n.trim()};DB.species.push(x);save();s.innerHTML=`<option value="">None</option>${optList('species',x.id)}<option value="__new">New species…</option>`}else s.value=''}))}
-function formFn({title:tt,fields,values={},isNew,focus,onSave,onDelete,note,extraTop=''}){
-  return()=>({title:tt,left:{label:'Cancel',fn:sheetBack},right:{label:'Save',fn:()=>{const v=readForm(fields);if(v)onSave(v)}},
+const formSnap=fields=>JSON.stringify(fields.map(f=>{const el=$('#f_'+f.k);return el?el.value:null}));
+function formFn({title:tt,fields,values={},isNew,focus,onSave,onDelete,note,extraTop='',draft,validate,fill}){
+  let initial=null,busy=false;
+  const view=()=>({title:tt,left:{label:'Cancel',fn:userBack},right:{label:'Save',fn:()=>{if(busy)return;const v=readForm(fields);if(!v)return;const err=validate&&validate(v);if(err){toast('⚠️ '+esc(err));return}busy=true;try{onSave(v)}finally{setTimeout(()=>busy=false,400)}}},
+    dirty:()=>initial!=null&&$('#frm')&&formSnap(fields)!==initial,
+    draft:draft?()=>({...draft,title:tt,values:Object.fromEntries(fields.map(f=>[f.k,($('#f_'+f.k)||{}).value]))}):null,
     body:`${extraTop}<form id="frm">${formGroups(fields,values,isNew)}<button type="submit" hidden></button></form>${note?`<div class="sf" style="margin-top:-22px;margin-bottom:24px">${note}</div>`:''}${onDelete?group(row({t:'Delete',cls:'danger',fn:onDelete})):''}`,
-    mount:()=>{bindSpeciesNew();$('#frm').onsubmit=e=>{e.preventDefault();$('#snr').click()};if(focus){const el=$('#f_'+focus);if(el){el.scrollIntoView({block:'center'});el.focus()}}}})}
-function editItem(c,item,preset,focus){
+    mount:()=>{bindSpeciesNew();if(fill)for(const[k,val]of Object.entries(fill)){const el=$('#f_'+k);if(el&&val!=null)el.value=val}
+      initial=fill?'':formSnap(fields);$('#frm').onsubmit=e=>{e.preventDefault();$('#snr').click()};if(focus){const el=$('#f_'+focus);if(el){el.scrollIntoView({block:'center'});el.focus()}}}});
+  return view}
+function editItem(c,item,preset,focus,fill){
   const cf=CFG[c],isNew=!item;
-  sheetPush(formFn({title:isNew?'New '+cf.one:'Edit '+cf.one,fields:cf.fields,values:item||preset||{},isNew,focus,
+  sheetPush(formFn({title:isNew?'New '+cf.one:'Edit '+cf.one,fields:cf.fields,values:item||preset||{},isNew,focus,fill,validate:cf.validate,
+    draft:{c,id:item?item.id:null,preset:preset||null},
     onSave:v=>{let x=item;if(isNew){x=Object.assign({id:uid(),created:today()},preset||{},v);if(c==='supplies')x.log=[];DB[c].push(x)}else Object.assign(x,v);
       cf.after&&cf.after(x);changed();
       if(isNew&&!cf.noDetail){STACK.pop();sheetPush(detailFn(c,x.id))}else sheetBack()},
     onDelete:isNew?null:()=>delItem(c,item)}))}
+const REFS={species:[['spawn','speciesId'],['tubs','speciesId'],['plates','speciesId'],['harvests','speciesId'],['stocklog','speciesId']],recipes:[['substrates','recipeId'],['plates','recipeId']],plates:[['spawn','sourceId']],spawn:[['tubs','spawnId']],substrates:[['tubs','substrateId']],tubs:[['harvests','tubId']]};
+const LABEL={spawn:'grain spawn',tubs:'tub',plates:'plate',harvests:'harvest',stocklog:'stock change',substrates:'batch'};
+function usedBy(c,id){return(REFS[c]||[]).map(([cc,k])=>[cc,DB[cc].filter(y=>y[k]===id).length]).filter(([,n])=>n)}
 function delItem(c,x){
-  const extra=c==='tubs'&&tubHarvests(x).length?' Its harvests stay in your stats.':'';
+  const uses=usedBy(c,x.id);
+  const extra=uses.length?`\n\nUsed by ${uses.map(([cc,n])=>plural(n,LABEL[cc]||cc)).join(', ')} — they’ll keep their info but show “(deleted)”.`:'';
   if(!confirm(`Delete “${title(c,x)}”?${extra}`))return;
+  const idx=DB[c].indexOf(x),jr=DB.journal.filter(j=>j.ref===x.id);
   DB[c]=DB[c].filter(i=>i.id!==x.id);DB.journal=DB.journal.filter(j=>j.ref!==x.id);changed();
+  undoable(`Deleted “${esc(title(c,x))}”`,()=>{if(find(c,x.id))return;DB[c].splice(Math.min(idx,DB[c].length),0,x);DB.journal.push(...jr);changed();refreshSheet();toast('Restored')});
   if(STACK.length&&STACK[STACK.length-1].isFor!==x.id)STACK.pop();
   while(STACK.length&&STACK[STACK.length-1].isFor===x.id)STACK.pop();
-  STACK.length?paint():sheetClose();toast('Deleted')}
+  STACK.length?paint():sheetClose()}
 
 /* ---------- detail pages ---------- */
 function detailFn(c,id){const f=()=>{const x=find(c,id),cf=CFG[c],m=META[c];
@@ -672,18 +730,21 @@ function moreSheet(c,x){const o=[{label:'Edit',fn:()=>editItem(c,x)},{label:'Dup
   o.push({label:'Delete',danger:1,fn:()=>delItem(c,x)});actionSheet(title(c,x),o)}
 function journalGroup(c,x,withPct){
   const es=entriesFor(x.id).sort((a,b)=>b.date.localeCompare(a.date)||(b.t||0)-(a.t||0));
-  const rows=es.map(e=>row({t:`${fmtDate(e.date)}${e.pct!=null&&e.pct!==''?` · <b>${e.pct}%</b>`:''}`,s:esc(e.note||''),fn:()=>actionSheet(fmtDate(e.date),[{label:'Edit entry',fn:()=>sheetPush(formFn({title:'Edit Entry',fields:CFG.journal.fields.filter(f=>withPct||f.k!=='pct'),values:e,onSave:v=>{Object.assign(e,v);changed();sheetBack()}}))},{label:'Delete entry',danger:1,fn:()=>{DB.journal=DB.journal.filter(j=>j.id!==e.id);changed();refreshSheet()}}])})).join('');
+  const rows=capped(es,e=>row({t:`${fmtDate(e.date)}${e.pct!=null&&e.pct!==''?` · <b>${e.pct}%</b>`:''}`,s:esc(e.note||''),fn:()=>actionSheet(fmtDate(e.date),[{label:'Edit entry',fn:()=>sheetPush(formFn({title:'Edit Entry',fields:CFG.journal.fields.filter(f=>withPct||f.k!=='pct'),values:e,onSave:v=>{Object.assign(e,v);changed();sheetBack()}}))},{label:'Delete entry',danger:1,fn:()=>{DB.journal=DB.journal.filter(j=>j.id!==e.id);changed();refreshSheet();undoable('Entry deleted',()=>{DB.journal.push(e);changed();refreshSheet()})}}])}),'j:'+x.id,15);
   return group((rows||row({t:withPct?'No checks yet':'No notes yet',s:withPct?'Log a % check every day or two for predictions':'Add notes as things happen'}))+row({t:withPct?'Log check':'Add note',cls:'btn',fn:()=>logCheck(c,x)}),'Journal',null,withPct?'predictor':null)}
 function logCheck(c,x,setStatus){
   const withPct=['spawn','tubs'].includes(c),last=withPct?predict(c,x):null;
   sheetPush(formFn({title:setStatus?'Report Issue':withPct?'Log Check':'Add Note',isNew:true,values:{},
     fields:[{k:'date',l:'Date',t:'date',def:'today',req:1},...(withPct?[{k:'pct',l:`Colonized %${last&&last.current!=null?` (last ${last.current}%)`:''}`,t:'number'}]:[]),{k:'note',l:setStatus?'What’s wrong?':'Observations — smell, contam, moisture, pins, temp…',t:'textarea'}],
-    onSave:v=>{if(v.pct!=null)v.pct=Math.max(0,Math.min(100,v.pct));DB.journal.push({id:uid(),ref:x.id,refCol:c,t:Date.now(),...v});
+    onSave:v=>{const same=v.pct!=null&&entriesFor(x.id).find(j=>j.date===v.date&&j.pct!=null&&j.pct!==''&&!j.note);
+      if(same){same.pct=v.pct;if(v.note)same.note=v.note;same.t=Date.now()}else DB.journal.push({id:uid(),ref:x.id,refCol:c,t:Date.now(),...v});
       if(setStatus)x.status=setStatus;if(c==='spawn'&&v.pct>=100&&(x.status||'Colonizing')==='Colonizing')x.status='Fully colonized';changed();sheetBack()}}))}
 function adjustSupply(x,sign){
   sheetPush(formFn({title:sign<0?'Log Use':'Restock',isNew:true,values:{},extraTop:`<div class="hero" style="padding-bottom:14px">${tile('bottle',C.blue,48)}<h2 style="margin-top:8px;font-size:20px">${esc(x.name)}</h2><div class="hs">${x.qty==null?'Not counted yet':num(x.qty)+' '+esc(x.unit||'')+' on hand'}</div></div>`,
     fields:[{k:'amt',l:`Amount (${x.unit||'units'})`,t:'number',req:1},{k:'date',l:'Date',t:'date',def:'today'},{k:'note',l:'Note',ph:sign<0?'Wiped down SAB…':'Bought 1 gal'}],focus:'amt',
-    onSave:v=>{const d=sign*Math.abs(v.amt);x.qty=num((+x.qty||0)+d);(x.log=x.log||[]).push({date:v.date||today(),delta:d,note:v.note});changed();sheetBack();toast(`${esc(x.name)}: ${num(x.qty)} ${esc(x.unit||'')} left`)}}))}
+    onSave:v=>{let d=sign*Math.abs(v.amt);const have=+x.qty||0;
+      if(have+d<0){if(!confirm(`You only have ${num(have)} ${x.unit||''} of ${x.name}. Log it as used up (0 left)?`))return;d=-have}
+      x.qty=num(have+d);(x.log=x.log||[]).push({date:v.date||today(),delta:num(d),note:v.note});changed();sheetBack();toast(`${esc(x.name)}: ${num(x.qty)} ${esc(x.unit||'')} left`)}}))}
 function addHarvest(t){editItem('harvests',null,{tubId:t.id,speciesId:t.speciesId,flush:tubHarvests(t).length+1})}
 
 /* rows used in many lists */
@@ -722,7 +783,7 @@ function mixFn(rid){let amt=null;return()=>{const r=find('recipes',rid);if(amt==
       const b={id:uid(),created:today(),name,recipeId:rid,qty:num(amt),unit:r.makesUnit||'',treatment:$('#mx_tr').value||r.treatment||'',process:r.process||'',treated:$('#mx_dt').value||today(),status:'Ready',method:r.treatment==='Sterilized'?'Pressure cooker':r.treatment==='Pasteurized'?'Bucket tek':''};
       const ings=(r.ingredients||'').split('\n').filter(l=>l.trim()).map(parseIng);const used=[];
       $$('#sheet [data-ing]').forEach(sw=>{if(!sw.checked)return;const g=ings[+sw.dataset.ing],s=matchSupply(g.name),c=s&&convert(g.amt*sc,g.unit||s.unit,s.unit);
-        if(s&&c!=null){s.qty=num((+s.qty||0)-c);(s.log=s.log||[]).push({date:b.treated,delta:-num(c),note:'Mixed '+name});used.push(s.name)}});
+        if(s&&c!=null){const take=Math.min(+s.qty||0,c);s.qty=num((+s.qty||0)-take);(s.log=s.log||[]).push({date:b.treated,delta:-num(take),note:'Mixed '+name+(take<c?' (ran out)':'')});used.push(s.name)}});
       DB.substrates.push(b);changed();STACK.pop();sheetPush(detailFn('substrates',b.id));toast(`Batch saved${used.length?` · subtracted ${used.length} ingredient${used.length>1?'s':''} from Inventory`:''}`)}},
     body:`<div class="hero" style="padding-bottom:14px">${tile('book',C.indigo,48)}<h2 style="margin-top:8px;font-size:20px">${esc(r.name)}</h2><div class="hs">Recipe makes ${num(base)} ${esc(r.makesUnit||'')}</div></div>
     <div class="sec"><div class="grp"><label class="frow"><span>Batch name</span><input id="mx_name" value="${esc(`${r.name} #${n}`)}"></label><label class="frow"><span>Amount to make</span><input id="mx_amt" type="number" inputmode="decimal" step="any" value="${num(amt)}"><em>${esc(r.makesUnit||'')}</em></label><label class="frow"><span>Treatment</span><select id="mx_tr">${['Pasteurized','Sterilized','None'].map(o=>`<option ${o===r.treatment?'selected':''}>${o}</option>`).join('')}</select>${chevron()}</label><label class="frow"><span>Treated on</span><input id="mx_dt" type="date" value="${today()}"></label></div></div>
@@ -758,24 +819,32 @@ function pastGrowFn(preset={}){const fl=[{date:'',wet:'',dry:''}];let st={...pre
     mount:()=>{bindSpeciesNew();$$('#sheet [data-fl]').forEach(el=>el.addEventListener('input',()=>{const[i,k]=el.dataset.fl.split(':');fl[+i][k]=el.value}));$$('#sheet [data-rmfl]').forEach(b=>b.onclick=e=>{e.preventDefault();saveSt();fl.splice(+b.dataset.rmfl,1);refreshSheet()})}});
   function saveSt(){fields.forEach(f=>{const el=$('#f_'+f.k);if(el)st[f.k]=el.value})}
   return fn}
-function parseCSV(t){const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
+function parseCSV(t){t=t.replace(/^\ufeff/,'');const first=t.split(/\r?\n/)[0]||'',sep=(first.split(';').length>first.split(',').length)?';':',';
+  const rows=[];let r=[],f='',q=false;for(let i=0;i<t.length;i++){const c=t[i];
   if(q){if(c==='"'){if(t[i+1]==='"'){f+='"';i++}else q=false}else f+=c}
-  else if(c==='"')q=true;else if(c===','){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}
+  else if(c==='"')q=true;else if(c===sep){r.push(f);f=''}else if(c==='\n'||c==='\r'){if(c==='\r'&&t[i+1]==='\n')i++;r.push(f);rows.push(r);r=[];f=''}else f+=c}
   if(f!==''||r.length){r.push(f);rows.push(r)}return rows.filter(x=>x.some(v=>v.trim()))}
 function normDate(s){s=(s||'').trim();if(/^\d{4}-\d{2}-\d{2}$/.test(s))return s;const m=s.match(/^(\d{1,2})\/(\d{1,2})\/(\d{2,4})$/);if(m){const y=m[3].length===2?'20'+m[3]:m[3];return`${y}-${m[1].padStart(2,'0')}-${m[2].padStart(2,'0')}`}const d=new Date(s);return isNaN(d)?today():ymd(d)}
 async function importCSV(text){const rows=parseCSV(text);if(rows.length<2)return toast('That CSV has no rows.');
   const h=rows[0].map(x=>x.trim().toLowerCase()),col=k=>h.findIndex(x=>x===k||x.startsWith(k));
   const ix={date:col('date'),species:col('species'),tub:col('tub'),flush:col('flush'),wet:col('wet'),dry:col('dry'),notes:col('note')};
   if(ix.date<0||(ix.wet<0&&ix.dry<0))return toast('CSV needs at least date and wet_g or dry_g columns.');
-  const data=rows.slice(1);if(!confirm(`Import ${plural(data.length,'harvest')} into your stats? (A snapshot is saved first.)`))return;
-  await snapshot('pre-import');let made=0;
+  const numv=v=>{const m=String(v||'').replace(/\s/g,'').replace(/(\d),(\d{1,2})(?!\d)/,'$1.$2').replace(/,/g,'').match(/-?\d+(\.\d+)?/);const n=m?parseFloat(m[0]):NaN;return Number.isFinite(n)&&n>=0?n:null};
+  const key=h=>[h.date,(sp(h.speciesId)||'').toLowerCase(),(nm('tubs',h.tubId)||'').toLowerCase(),h.flush||'',h.wet||'',h.dry||''].join('|');
+  const existing=new Set(DB.harvests.map(key));
+  const data=rows.slice(1).filter(r=>{const d=(r[ix.date]||'').trim(),w=ix.wet>=0?numv(r[ix.wet]):null,y=ix.dry>=0?numv(r[ix.dry]):null;return d&&!isNaN(new Date(normDate(d)))&&(w!=null||y!=null)});
+  const skipped=rows.length-1-data.length;
+  if(!data.length)return toast(`No usable rows — each needs a date and a wet or dry weight.${skipped?` (${plural(skipped,'row')} skipped)`:''}`,7000);
+  if(!confirm(`Import ${plural(data.length,'harvest')} into your stats?${skipped?` ${plural(skipped,'row')} without a date or weight will be skipped.`:''} (A snapshot is saved first.)`))return;
+  await snapshot('pre-import');let made=0,dupes=0;
   for(const r of data){const g=i=>i>=0?(r[i]||'').trim():'';const sn=g(ix.species);let s=sn&&DB.species.find(x=>x.name.toLowerCase()===sn.toLowerCase());
     if(sn&&!s){s={id:uid(),created:today(),name:sn};DB.species.push(s)}
     const tn=g(ix.tub);let t=tn&&DB.tubs.find(x=>x.name.toLowerCase()===tn.toLowerCase());
     if(tn&&!t){t={id:uid(),created:today(),name:tn,speciesId:s&&s.id,status:'Done',past:true,container:'Monotub'};DB.tubs.push(t)}
     const d=normDate(g(ix.date));if(t){if(!t.spawned||d<t.spawned)t.spawned=t.spawned&&t.spawned<d?t.spawned:d;if(!t.finished||d>t.finished)t.finished=d}
-    DB.harvests.push({id:uid(),created:today(),date:d,speciesId:s&&s.id,tubId:t&&t.id,flush:+g(ix.flush)||null,wet:+g(ix.wet)||null,dry:+g(ix.dry)||null,notes:g(ix.notes),toStock:'No',past:true});made++}
-  changed();toast(`Imported ${plural(made,'harvest')} ✓`)}
+    const h={id:uid(),created:today(),date:d,speciesId:s&&s.id,tubId:t&&t.id,flush:numv(g(ix.flush))||null,wet:numv(g(ix.wet)),dry:numv(g(ix.dry)),notes:g(ix.notes),toStock:'No',past:true};
+    if(existing.has(key(h))){dupes++;continue}existing.add(key(h));DB.harvests.push(h);made++}
+  changed();toast(`Imported ${plural(made,'harvest')} ✓${dupes?` · ${plural(dupes,'duplicate')} skipped`:''}${skipped?` · ${plural(skipped,'row')} skipped`:''}`,7000)}
 $('#impcsv').addEventListener('change',e=>{const f=e.target.files[0];if(!f)return;const r=new FileReader();r.onload=()=>{importCSV(String(r.result));e.target.value=''};r.readAsText(f)});
 
 /* ---------- main tabs ---------- */
@@ -784,7 +853,7 @@ let UI={tab:'home',sub:{grows:'spawn',substrate:'batches',inv:'supplies',stats:'
 try{const u=JSON.parse(localStorage.getItem('cultivate.ui2'))||{};if(TABS.some(t=>t.k===u.tab))UI.tab=u.tab;Object.assign(UI.sub,u.sub||{})}catch(e){}
 const saveUI=()=>{try{localStorage.setItem('cultivate.ui2',JSON.stringify(UI))}catch(e){}};
 function go(tab,sub){UI.tab=tab;if(sub)UI.sub[tab]=sub;saveUI();sheetClose();render();scrollTo(0,0)}
-function changed(){save();render()}
+function changed(){if(DB){DB.settings.changes=(+DB.settings.changes||0)+1}save();render()}
 const navBtn=(ic,fn,label)=>`<button class="nbtn" ${on(fn)} aria-label="${label}">${icon(ic,20,2.2)}</button>`;
 function addMenu(){actionSheet('Add',[{label:'Harvest',fn:()=>editItem('harvests')},{label:'Grain jar / bag',fn:()=>editItem('spawn')},{label:'Tub',fn:()=>editItem('tubs')},{label:'Agar plate / culture',fn:()=>editItem('plates')},{label:'Substrate batch',fn:()=>recipePicker(id=>sheetPush(mixFn(id)))},{label:'Past grow',fn:()=>sheetOpen(pastGrowFn())},{label:'Supply',fn:()=>editItem('supplies')},{label:'Equipment',fn:()=>editItem('equipment')},{label:'Recipe',fn:()=>editItem('recipes')}])}
 function plusFor(){const t=UI.tab,s=UI.sub[t];
@@ -798,13 +867,14 @@ function render(){if(!DB)return;
   const t=TABS.find(t=>t.k===UI.tab)||TABS[0];
   $('#navT').textContent=t.l;
   $('#navL').innerHTML=t.k==='home'||t.k==='stats'?navBtn('gear',()=>sheetOpen(settingsFn),'Settings'):'';
-  $('#navR').innerHTML=t.k==='substrate'&&UI.sub.substrate==='tools'?'':navBtn('plus',plusFor,'Add');
+  $('#navR').innerHTML=navBtn('search',openSearch,'Search')+(t.k==='substrate'&&UI.sub.substrate==='tools'?'':navBtn('plus',plusFor,'Add'));
   $('#tabs').innerHTML=TABS.map(x=>`<button data-tab="${x.k}" class="${x.k===t.k?'on':''}">${icon(x.i,26,1.6)}<span>${x.l}</span></button>`).join('');
   let h=`<h1 class="lt">${t.l}</h1>`;
   if(t.k==='home')h+=`<div class="lsub">${new Date().toLocaleDateString(undefined,{weekday:'long',month:'long',day:'numeric'})}</div>`;
   if(t.subs)h+=`<div class="seg">${t.subs.map(([k,l])=>`<button ${on(()=>{UI.sub[t.k]=k;saveUI();render()})} class="${UI.sub[t.k]===k?'on':''}" data-sub="${k}">${l}</button>`).join('')}</div>`;
   h+=({home:viewHome,grows:viewGrows,substrate:viewSubstrate,inv:viewInv,stats:viewStats})[t.k]();
   $('#view').innerHTML=h;
+  try{const n=alerts().length;if(navigator.setAppBadge){n?navigator.setAppBadge(n).catch(()=>{}):navigator.clearAppBadge().catch(()=>{})}}catch(e){}
 }
 window.addEventListener('scroll',()=>$('#nav').classList.toggle('solid',scrollY>34),{passive:true});
 function installBanner(){
@@ -813,7 +883,7 @@ function installBanner(){
   return group(row({ic:'down',col:C.blue,t:'Add to Home Screen',s:'Works offline and keeps your data safe',fn:()=>showInfo('install',group(row({t:'Don’t show this again',cls:'btn',fn:()=>{localStorage.setItem('cultivate.nobanner','1');sheetClose();render()}})))}))}
 function viewHome(){
   const jars=DB.spawn.filter(j=>(j.status||'Colonizing')==='Colonizing'),tubs=DB.tubs.filter(t=>['Colonizing','Fruiting','Resting'].includes(t.status||'Colonizing')),fr=tubs.filter(t=>t.status==='Fruiting');
-  let h=installBanner();
+  let h=installBanner()+gettingStarted();
   h+=`<div class="mts">${mt('jar',C.orange,'Colonizing',jars.length,plural(jars.reduce((a,j)=>a+(+j.count||1),0),'jar'),()=>go('grows','spawn'))}${mt('tub',C.green,'Tubs',tubs.length,`${fr.length} fruiting`,()=>go('grows','tubs'))}${mt('scale',C.teal,'Dry Stock',fmtG(totalStock()),'in the kitchen',()=>go('inv','dry'))}${mt('basket',C.pink,'Lifetime',fmtG(sum(DB.harvests,'dry')),`${plural(DB.harvests.length,'harvest')} · dry`,()=>go('stats','overview'))}</div>`;
   const a=alerts();
   h+=group(a.length?a.map(x=>row({ic:x.ic,col:x.lvl,t:esc(x.tx),s:esc(x.s||''),fn:x.fn||(()=>openDetail(x.c,x.id))})).join(''):row({ic:'check',col:C.green,t:'All caught up',s:'Nothing needs you right now',fn:()=>showInfo('attention')}),'Needs Attention',null,'attention');
@@ -826,8 +896,29 @@ function viewHome(){
   const qa=[['basket',C.pink,'Log Harvest',()=>editItem('harvests')],['jar',C.orange,'New Jar',()=>editItem('spawn')],['tub',C.green,'New Tub',()=>editItem('tubs')],['layers',C.brown,'Mix Substrate',()=>recipePicker(id=>sheetPush(mixFn(id)))],['bottle',C.blue,'Log Supply Use',()=>supplyPicker()],['history',C.indigo,'Past Grow',()=>sheetOpen(pastGrowFn())]];
   h+=`<div class="sec"><div class="sh"><span>Quick Actions</span></div><div class="qa">${qa.map(([i,c,l,f])=>`<button ${on(f)}>${tile(i,c,38)}<span>${l}</span></button>`).join('')}</div></div>`;
   return h}
+/* ---------- search everything ---------- */
+function searchHits(q){q=q.trim().toLowerCase();if(q.length<2)return[];const out=[],has=v=>v!=null&&String(v).toLowerCase().includes(q);
+  const types=['spawn','tubs','plates','substrates','recipes','species','supplies','equipment','harvests'];
+  for(const c of types)for(const x of DB[c]){const f=CFG[c].fields.find(f=>has(x[f.k])&&!['date','species','ref','select','number'].includes(f.t))||(has(sp(x.speciesId))&&{l:'Species'});
+    if(f)out.push({c,x,why:f.l.split(' — ')[0]})}
+  for(const j of DB.journal)if(has(j.note)){const c=j.refCol,x=c&&DB[c]&&find(c,j.ref);if(x)out.push({c,x,why:'Journal '+fmtDate(j.date),note:j.note})}
+  return out.slice(0,60)}
+function openSearch(){let q='';const fn=()=>({title:'Search',body:`<div class="sec"><div class="grp"><label class="frow"><span>${icon('search',20)}</span><input id="sq" type="search" placeholder="Jars, tubs, recipes, notes…" autocomplete="off" enterkeyhint="search" value="${esc(q)}" style="text-align:left"></label></div></div><div id="sres"></div>`,
+  mount:()=>{const box=$('#sq'),show=()=>{q=box.value;const hits=searchHits(q);
+    $('#sres').innerHTML=q.trim().length<2?`<div class="empty">Type at least 2 letters. Searches names, labels, notes and journal entries.</div>`:hits.length?group(hits.map(h=>row({ic:META[h.c].ic,col:META[h.c].col,t:esc(title(h.c,h.x)),s:esc(CFG[h.c].one+' · '+h.why+(h.note?' — '+h.note.slice(0,80):'')),fn:()=>openDetail(h.c,h.x.id)})).join(''),plural(hits.length,'result')):`<div class="empty">No matches for “${esc(q)}”.</div>`};
+    box.addEventListener('input',show);show();box.focus()}});STACK.length?sheetPush(fn):sheetOpen(fn)}
+function gettingStarted(){const st=S();if(st.gsDone)return'';
+  const steps=[['bottle',C.blue,'Count your supplies','Set amounts for isopropyl, grain, coir…',DB.supplies.some(x=>x.qty!=null),()=>go('inv','supplies')],
+   ['jar',C.orange,'Add your first grain jar','Then log % colonized daily',DB.spawn.length>0,()=>editItem('spawn')],
+   ['history',C.indigo,'Add past grows','So your all-time stats are complete',DB.tubs.some(t=>t.past)||DB.harvests.length>0,()=>sheetOpen(pastGrowFn())],
+   ['down',C.orange,'Export an encrypted backup','Save it to iCloud Drive',!!st.lastBackup,()=>DO.export()]];
+  const done=steps.filter(x=>x[4]).length;if(done===steps.length){st.gsDone=1;save();return''}
+  return group(steps.map(([ic,col,t,sub,ok,fn])=>row({ic:ok?'check':ic,col:ok?C.green:col,t:ok?`<s style="color:var(--mu)">${t}</s>`:t,s:sub,fn})).join('')+row({t:'Hide this',cls:'btn',fn:()=>{st.gsDone=1;save();render()}}),`Getting started · ${done}/${steps.length}`)}
 function supplyPicker(){sheetOpen(()=>({title:'Log Supply Use',body:group(DB.supplies.slice().sort((a,b)=>a.name.localeCompare(b.name)).map(s=>row({ic:'bottle',col:C.blue,t:esc(s.name),v:s.qty==null?'—':`${num(s.qty)} ${esc(s.unit||'')}`,fn:()=>adjustSupply(s,-1)})).join(''),'Which supply?')}))}
-function listSplit(items,rowFn,activeHead,doneHead){const a=items.filter(isActive),d=items.filter(x=>!isActive(x));return group(a.map(rowFn).join(''),activeHead)+group(d.map(rowFn).join(''),doneHead)}
+const EXPAND={};
+function capped(items,rowFn,key,n=8){const open=EXPAND[key];const shown=open?items:items.slice(0,n);
+  return shown.map(rowFn).join('')+(items.length>n?row({t:open?'Show fewer':`Show all ${items.length}`,cls:'btn',fn:()=>{EXPAND[key]=!open;STACK.length?refreshSheet():render()}}):'')}
+function listSplit(items,rowFn,activeHead,doneHead){const a=items.filter(isActive),d=items.filter(x=>!isActive(x));return group(a.map(rowFn).join(''),activeHead)+group(capped(d,rowFn,'done:'+UI.tab+UI.sub[UI.tab]),doneHead)}
 function viewGrows(){const s=UI.sub.grows;
   if(s==='spawn'){const it=DB.spawn.slice().sort(byDate('inoculated'));return it.length?listSplit(it,x=>growRow('spawn',x),'Colonizing','Finished'):emptyState('jar',C.orange,'No grain spawn yet','Add a jar or bag when you inoculate grain.','Add Grain Spawn',()=>editItem('spawn'))}
   if(s==='tubs'){const it=DB.tubs.slice().sort(byDate('spawned'));return(it.length?listSplit(it,tubRow,'Active','Finished'):emptyState('tub',C.green,'No tubs yet','Spawn grain to bulk to start a tub.','Add a Tub',()=>editItem('tubs')))+group(row({t:'Add a past grow',cls:'btn',fn:()=>sheetOpen(pastGrowFn())}),'',`Grows from before Cultivate count toward your stats.`)}
@@ -889,10 +980,18 @@ function settingsFn(){const st=S();
      +row({ic:'history',col:C.blue,t:'Snapshots',s:'<span id="snapInfo">…</span>',fn:()=>sheetPush(snapshotsFn())})
      +row({ic:'down',col:C.orange,t:'Export encrypted backup',s:st.lastBackup?'Last '+rel(st.lastBackup):'Never',fn:DO.export})+row({t:'Restore from a backup file',cls:'btn',fn:DO.import})+row({ic:'info',col:C.gray,t:'About backups',fn:()=>showInfo('exportfile')}),'Backups','All backups are encrypted. Save exported files to iCloud Drive or Files.')
    +group(row({ic:'file',col:C.teal,t:'Export harvests (CSV)',s:'Spreadsheet — not encrypted',fn:DO.csv})+row({ic:'up',col:C.teal,t:'Import harvests (CSV)',fn:()=>$('#impcsv').click()})+row({ic:'history',col:C.indigo,t:'Add a past grow',fn:()=>sheetPush(pastGrowFn())}),'Data')
+   +group(row({ic:'shield',col:C.teal,t:'Storage health',s:'<span id="sthealth">checking…</span>',fn:()=>sheetPush(healthFn())})
+     +row({ic:'check',col:C.green,t:'Check & repair data',s:'Finds broken links and impossible values',fn:()=>sheetPush(integrityFn())})
+     +row({ic:'alert',col:C.gray,t:'Diagnostics',s:DIAG.length?plural(DIAG.length,'logged error'):'No errors logged',fn:()=>sheetPush(diagFn())}),'Maintenance','Diagnostics stay on this iPhone and contain no grow data.')
    +group(row({t:'Erase all data',cls:'danger',fn:DO.wipe}),'','A snapshot is kept so you can undo.')
    +group(row({t:'Version',v:'v'+esc(APP_VERSION),fn:()=>showInfo('updates')})+row({t:'Items tracked',v:String(COLS.reduce((a,c)=>a+DB[c].length,0)),fn:()=>{sheetClose();go('stats','overview')}})+row({t:'Privacy',v:'No accounts · no tracking',fn:()=>showInfo('security')}),'About'),
    mount:()=>{settingsAsync();const f=$('#faceSw');if(f)f.addEventListener('change',e=>{e.stopPropagation();(f.checked?enableFaceId:disableFaceId)().catch(err=>{f.checked=!f.checked;toast(esc(err.message||'Face ID unavailable'),7000)})})}}}
+async function storageInfo(){const o={persisted:null,usage:null,quota:null};
+  try{o.persisted=navigator.storage&&navigator.storage.persisted?await navigator.storage.persisted():null}catch(e){}
+  try{const e=navigator.storage&&navigator.storage.estimate?await navigator.storage.estimate():null;if(e){o.usage=e.usage;o.quota=e.quota}}catch(e){}return o}
+const fmtB=b=>b==null?'—':b>=1e9?(b/1e9).toFixed(1)+' GB':b>=1e6?(b/1e6).toFixed(1)+' MB':Math.round(b/1024)+' KB';
 async function settingsAsync(){
+  if($('#sthealth')){const o=await storageInfo();if($('#sthealth'))$('#sthealth').textContent=`${HEALTH.mainOk===false?'⚠️ main storage failing · ':''}${o.persisted?'Protected from cleanup':'Not marked persistent'} · ${fmtB(o.usage)} used`}
   if(!$('#appStatus'))return;
   let srv='<span class="t2">checking…</span>';$('#appStatus').innerHTML=statusHTML(srv);
   try{const r=await fetchT('version.json?sw=check',{},6000);const j=await r.json();srv=j.version===APP_VERSION?`<span class="ok">Up to date</span> · v${esc(j.version)}`:`v${esc(j.version)} available`}catch(e){srv='Offline'}
@@ -904,9 +1003,31 @@ function statusHTML(srv){return row({ic:'refresh',col:C.green,t:'Latest version'
 const snapStats=d=>d?`${d.spawn.length} jars · ${d.tubs.length} tubs · ${d.harvests.length} harvests · ${d.journal.length} log entries`:'unreadable';
 function snapshotsFn(){let snaps=null;return()=>({title:'Snapshots',body:`<div id="snl2">${group(row({t:'Loading…'}))}</div>`,mount:async()=>{
   if(!snaps){snaps=((await safe(IDB.snaps()))||[]).sort((a,b)=>b.ts-a.ts);for(const s of snaps)s._d=await decryptData(s.data)}
-  $('#snl2').innerHTML=group(snaps.map(s=>row({ic:'history',col:C.blue,id:s.id,k:'snap',t:new Date(s.ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),s:`${esc(s.reason)} · v${esc(s.version)}<br>${esc(snapStats(s._d))}`,fn:()=>actionSheet('Restore this snapshot?',[{label:'Restore',danger:1,fn:async()=>{if(!s._d)return toast('That snapshot is unreadable.');await replaceData(s._d,'pre-restore');sheetClose();toast('✅ Snapshot restored')}}])})).join('')||row({t:'None yet'}),'On this iPhone · encrypted','Saved daily and before every update, restore, import or erase. Your current data is snapshotted before any restore.');
+  $('#snl2').innerHTML=group(snaps.map(s=>row({ic:'history',col:C.blue,id:s.id,k:'snap',t:new Date(s.ts).toLocaleString([], {month:'short',day:'numeric',hour:'numeric',minute:'2-digit'}),s:`${esc(s.reason)} · v${esc(s.version)}<br>${esc(snapStats(s._d))}`,fn:()=>actionSheet(`Restore this snapshot? ${snapStats(s._d)}`,[{label:'Restore',danger:1,fn:async()=>{if(!s._d)return toast('That snapshot is unreadable.');await replaceData(s._d,'pre-restore');sheetClose();toast('✅ Snapshot restored')}}])})).join('')||row({t:'None yet'}),'On this iPhone · encrypted','Saved daily and before every update, restore, import or erase. Your current data is snapshotted before any restore.');
   $('#snl2').innerHTML+=group(row({t:'Take a snapshot now',cls:'btn',fn:DO.snapnow}))}})}
 
+function healthFn(){let o=null;return()=>({title:'Storage Health',body:`<div id="hb2">${group(row({t:'Checking…'}))}</div>`,mount:async()=>{o=o||await storageInfo();
+  const t=x=>x?new Date(x).toLocaleTimeString([], {hour:'numeric',minute:'2-digit'}):'—';
+  $('#hb2').innerHTML=group(row({t:'Main copy',v:HEALTH.mainOk===false?'<span class="warn">Failing</span>':HEALTH.mainOk?'OK · '+t(HEALTH.lastMain):'—',fn:()=>showInfo('mirror')})
+    +row({t:'Mirror copy',v:HEALTH.mirrorOk===false?'<span class="warn">Failing</span>':HEALTH.mirrorOk?'OK · '+t(HEALTH.lastMirror):'—',fn:()=>showInfo('mirror')})
+    +row({t:'Protected from automatic cleanup',v:o.persisted==null?'Unknown':o.persisted?'Yes':'No',fn:()=>showInfo('persist')})
+    +row({t:'Space used',v:fmtB(o.usage)+(o.quota?' of '+fmtB(o.quota):''),fn:()=>showInfo('persist')}),'This iPhone','Everything here is encrypted.')
+    +(o.persisted?'':group(row({t:'Ask to protect storage',cls:'btn',fn:async()=>{const ok=navigator.storage&&navigator.storage.persist?await navigator.storage.persist().catch(()=>false):false;toast(ok?'✅ Storage protected':'iOS decides this itself — keep the app on your Home Screen and open it regularly.',7000);o=null;refreshSheet()}})))}})}
+function diagFn(){return()=>({title:'Diagnostics',body:group(DIAG.slice().reverse().map(d=>row({t:esc(d.m),s:`${new Date(d.t).toLocaleString()} · v${esc(d.v)}${d.w?' · '+esc(d.w):''}`})).join('')||row({t:'No errors logged',s:'Great news'}),'Recent errors','Only error messages — never your grow data. Nothing is sent anywhere.')
+  +group(row({t:'Copy report',cls:'btn',fn:()=>navigator.clipboard&&navigator.clipboard.writeText(JSON.stringify({app:APP_VERSION,ua:navigator.userAgent,errors:DIAG},null,1)).then(()=>toast('Copied — paste it to Claude to get it fixed'),()=>toast('Couldn’t copy'))})+row({t:'Clear log',cls:'danger',fn:()=>{DIAG.length=0;try{localStorage.removeItem('cultivate.diag')}catch(e){}refreshSheet()}}))})}
+function scanData(){const issues=[],ids=new Set();
+  for(const c of COLS)for(const x of DB[c]){if(!x||typeof x!=='object')continue;if(!x.id||ids.has(x.id))issues.push({k:'dupid',c,x,t:`${CFG[c]?CFG[c].one:c} with a missing or duplicate ID`});ids.add(x.id)}
+  for(const [c,list] of Object.entries(REFS))for(const [cc,k] of list)for(const y of DB[cc])if(y[k]&&!find(c,y[k]))issues.push({k:'orphan',c:cc,x:y,f:k,t:`${title(cc,y)}: links to a deleted ${(CFG[c].one||c).toLowerCase()}`});
+  for(const j of DB.journal)if(j.ref&&j.refCol&&DB[j.refCol]&&!find(j.refCol,j.ref))issues.push({k:'journal',x:j,t:`Journal entry from ${fmtDate(j.date)} for a deleted item`});
+  for(const c of ['supplies','substrates'])for(const x of DB[c])if(x.qty!=null&&+x.qty<0)issues.push({k:'neg',c,x,t:`${title(c,x)}: amount below zero`});
+  for(const h of DB.harvests){if(+h.wet<0||+h.dry<0)issues.push({k:'negh',x:h,t:`Harvest on ${fmtDate(h.date)}: negative weight`});else if(h.wet!=null&&h.dry!=null&&+h.dry>+h.wet)issues.push({k:'drywet',x:h,t:`Harvest on ${fmtDate(h.date)}: dry weight more than wet`,warnOnly:1})}
+  return issues}
+function integrityFn(){return()=>{const is=scanData(),fixable=is.filter(i=>!i.warnOnly);
+  return{title:'Check Data',body:`<div class="hero">${tile(is.length?'alert':'check',is.length?C.orange:C.green,60)}<h2 style="margin-top:10px">${is.length?plural(is.length,'issue'):'Everything looks good'}</h2><div class="hs">${is.length?'Repairs take a snapshot first, so they can be undone.':'No broken links or impossible values.'}</div></div>`
+    +group(is.slice(0,80).map(i=>row({t:esc(i.t),s:i.warnOnly?'Check this one yourself':'Can be repaired',fn:i.c&&CFG[i.c]&&!CFG[i.c].noDetail&&i.k!=='dupid'?()=>openDetail(i.c,i.x.id):null})).join(''),is.length?'Found':'')
+    +(fixable.length?group(row({t:`Repair ${plural(fixable.length,'issue')}`,cls:'btn',fn:async()=>{await snapshot('pre-repair');
+      for(const i of fixable){if(i.k==='orphan')delete i.x[i.f];else if(i.k==='journal')DB.journal=DB.journal.filter(j=>j!==i.x);else if(i.k==='neg')i.x.qty=0;else if(i.k==='negh'){if(+i.x.wet<0)i.x.wet=null;if(+i.x.dry<0)i.x.dry=null}else if(i.k==='dupid')i.x.id=uid()}
+      changed();refreshSheet();toast(`✅ Repaired ${plural(fixable.length,'issue')}`)}})):'')}}}
 /* ---------- passcode prompts & security actions ---------- */
 function askSecret(title,label,note){return new Promise(res=>{let done=false;
   sheetPush(()=>({title,left:{label:'Cancel',fn:()=>{done=true;sheetBack();res(null)}},right:{label:'OK',fn:()=>{const v=$('#sec_in').value;if(!v)return;done=true;sheetBack();res(v)}},
@@ -914,7 +1035,7 @@ function askSecret(title,label,note){return new Promise(res=>{let done=false;
     mount:()=>{$('#frm').onsubmit=e=>{e.preventDefault();$('#snr').click()};$('#sec_in').focus()}}))})}
 async function rawDEKFromUser(why){const p=await askSecret('Confirm Passcode','Passcode',why);if(!p)return null;const raw=await unwrapAny(VAULT,p);if(!raw)toast('Wrong passcode');return raw}
 async function changePasscode(){const raw=await rawDEKFromUser('Enter your current passcode.');if(!raw)return;
-  const n1=await askSecret('New Passcode','New passcode','At least 6 characters.');if(!n1)return;if(n1.length<6){raw.fill(0);return toast('Passcode must be at least 6 characters')}
+  const n1=await askSecret('New Passcode','New passcode','At least 6 characters.');if(!n1)return;if(n1.length<6){raw.fill(0);return toast('Passcode must be at least 6 characters')}if(!weakOk(n1)){raw.fill(0);return}
   const n2=await askSecret('New Passcode','Confirm');if(n2!==n1){raw.fill(0);return toast('Passcodes didn’t match')}
   VAULT.pass=await wrapPass(raw,n1);raw.fill(0);await storeVault();toast('✅ Passcode changed. Older backup files still open with the old passcode or your recovery key.',8000)}
 async function newRecovery(){const raw=await rawDEKFromUser('Enter your passcode to make a new recovery key.');if(!raw)return;
@@ -939,29 +1060,43 @@ async function disableFaceId(){delete VAULT.face;await storeVault();refreshSheet
 function lockShell(inner){const L=$('#lock');L.innerHTML=`<div class="lk">${inner}</div>`;L.classList.add('on');document.body.classList.add('locked')}
 function hideLock(){$('#lock').classList.remove('on');$('#lock').innerHTML='';document.body.classList.remove('locked')}
 const lockHead=(h,p)=>`<img src="icon-192.png" class="lki" alt=""><h1 class="lkt">${h}</h1><p class="lks">${p}</p>`;
+const FAILK='cultivate.lockfail';
+const fails=()=>{try{return JSON.parse(localStorage.getItem(FAILK))||{n:0,until:0}}catch(e){return{n:0,until:0}}};
+function noteFail(){const f=fails();f.n++;if(f.n>=5)f.until=Date.now()+Math.min(15*60,30*2**(f.n-5))*1000;try{localStorage.setItem(FAILK,JSON.stringify(f))}catch(e){}return f}
+function clearFails(){try{localStorage.removeItem(FAILK)}catch(e){}}
+function waitLeft(){return Math.max(0,Math.ceil((fails().until-Date.now())/1000))}
+function throttleUI(btn,label){const left=waitLeft();if(!left)return false;btn.disabled=true;const msg=$('.lks');
+  const tick=()=>{const l=waitLeft();if(!document.body.contains(btn))return;if(l<=0){btn.disabled=false;btn.textContent=label;if(msg)msg.textContent='Try again';return}
+    btn.textContent=`Try again in ${l>=60?Math.ceil(l/60)+' min':l+'s'}`;setTimeout(tick,1000)};tick();if(msg)msg.textContent='Too many wrong tries';return true}
 function showLock(msg){
   lockShell(`${lockHead('Cultivate',msg||'Enter your passcode')}<form id="lkf" autocomplete="on"><input type="text" name="username" value="Cultivate" autocomplete="username" hidden><input id="lkp" class="lkin" type="password" autocomplete="current-password" placeholder="Passcode" aria-label="Passcode"><button class="tbtn wide" id="lkgo">Unlock</button></form>
    ${VAULT&&VAULT.face&&hasWebAuthn()?`<button class="lkb" id="lkface">${icon('face',22)}<span>Unlock with Face ID</span></button>`:''}
    <button class="lkl" id="lkrec">Forgot passcode?</button>`);
-  $('#lkf').onsubmit=async e=>{e.preventDefault();const p=$('#lkp').value;if(!p)return;$('#lkgo').disabled=true;$('#lkgo').textContent='Unlocking…';
-    const raw=await unwrapAny(VAULT,p);if(!raw){$('#lkgo').disabled=false;$('#lkgo').textContent='Unlock';$('#lkp').value='';$('.lks').textContent='Wrong passcode — try again';$('.lk').classList.add('shake');setTimeout(()=>$('.lk')&&$('.lk').classList.remove('shake'),500);return}
-    await unlockWith(raw)};
+  throttleUI($('#lkgo'),'Unlock');
+  $('#lkf').onsubmit=async e=>{e.preventDefault();const p=$('#lkp').value;if(!p||waitLeft())return;$('#lkgo').disabled=true;$('#lkgo').textContent='Unlocking…';
+    const raw=await unwrapAny(VAULT,p);if(!raw){const f=noteFail();$('#lkgo').disabled=false;$('#lkgo').textContent='Unlock';$('#lkp').value='';$('.lks').textContent=f.n>=3&&f.n<5?`Wrong passcode — ${5-f.n} more ${5-f.n===1?'try':'tries'} before a short wait`:'Wrong passcode — try again';$('.lk').classList.add('shake');setTimeout(()=>$('.lk')&&$('.lk').classList.remove('shake'),500);throttleUI($('#lkgo'),'Unlock');return}
+    clearFails();await unlockWith(raw)};
   if($('#lkface'))$('#lkface').onclick=async()=>{try{const kek=await faceKEK(VAULT.face.cred,VAULT.face.salt);await unlockWith(await unseal(kek,VAULT.face,'cultivate-dek'))}catch(e){$('.lks').textContent=e.message&&e.message.includes('Face ID')?e.message:'Face ID didn’t work — use your passcode'}};
   $('#lkrec').onclick=showRecoveryUnlock;
   maybeApply();
 }
 function showRecoveryUnlock(){
   lockShell(`${lockHead('Recovery key','Enter the recovery key you saved when you set up Cultivate.')}<form id="rkf"><input id="rkin" class="lkin" autocapitalize="characters" autocomplete="off" placeholder="XXXXX-XXXXX-XXXXX-XXXXX-XXXXX" aria-label="Recovery key"><button class="tbtn wide">Unlock</button></form><button class="lkl" id="rkback">Back</button><button class="lkl danger" id="rkerase">Erase everything and start over</button>`);
-  $('#rkf').onsubmit=async e=>{e.preventDefault();let raw=null;try{raw=await unwrapWith(VAULT.rec,normRec($('#rkin').value))}catch(err){}
-    if(!raw){$('.lks').textContent='That recovery key didn’t work.';return}
+  const rkb=$('#rkf button');throttleUI(rkb,'Unlock');
+  $('#rkf').onsubmit=async e=>{e.preventDefault();if(waitLeft())return;let raw=null;try{raw=await unwrapWith(VAULT.rec,normRec($('#rkin').value))}catch(err){}
+    if(!raw){noteFail();$('.lks').textContent='That recovery key didn’t work.';throttleUI(rkb,'Unlock');return}
+    clearFails();
     setNewPasscode(raw)};
   $('#rkback').onclick=()=>showLock();
   $('#rkerase').onclick=async()=>{if(!confirm('Erase all Cultivate data on this iPhone? Without your passcode or recovery key it can’t be decrypted anyway. Backup files you exported are not affected.'))return;if(prompt('Type ERASE to confirm')!=='ERASE')return;await eraseEverything();showWelcome()};
 }
+const WEAK=['123456','1234567','12345678','123456789','654321','111111','000000','121212','123123','112233','password','passcode','qwerty','abc123','cultivate','mushroom','mushrooms','iloveyou'];
+function weakPass(p){const l=p.toLowerCase();return WEAK.includes(l)||/^(.)\1+$/.test(p)||'0123456789012'.includes(p)||'9876543210987'.includes(p)}
+const weakOk=p=>!weakPass(p)||confirm('That passcode is very easy to guess. Use it anyway?');
 function setNewPasscode(raw,after){
   lockShell(`${lockHead('Set a new passcode','At least 6 characters. You’ll use it to unlock Cultivate.')}<form id="npf"><input type="text" name="username" value="Cultivate" autocomplete="username" hidden><input id="np1" class="lkin" type="password" autocomplete="new-password" placeholder="New passcode"><input id="np2" class="lkin" type="password" autocomplete="new-password" placeholder="Confirm passcode"><button class="tbtn wide" id="npgo">Continue</button></form>`);
   $('#np1').focus();
-  $('#npf').onsubmit=async e=>{e.preventDefault();const a=$('#np1').value,b=$('#np2').value;if(a.length<6){$('.lks').textContent='Use at least 6 characters.';return}if(a!==b){$('.lks').textContent='Passcodes didn’t match.';return}
+  $('#npf').onsubmit=async e=>{e.preventDefault();const a=$('#np1').value,b=$('#np2').value;if(a.length<6){$('.lks').textContent='Use at least 6 characters.';return}if(a!==b){$('.lks').textContent='Passcodes didn’t match.';return}if(!weakOk(a))return;
     $('#npgo').disabled=true;$('#npgo').textContent='Securing…';VAULT.pass=await wrapPass(raw,a);await storeVault();if(after)await after(raw);else await unlockWith(raw)}}
 async function eraseEverything(){try{[KEY,VKEY,LEGACY_KEY,'cultivate.ui','cultivate.updatedFrom'].forEach(k=>localStorage.removeItem(k))}catch(e){}
   try{if(IDB.db){(await IDB.db).close();IDB.db=null}}catch(e){}
@@ -971,7 +1106,7 @@ function showWelcome(){
    <button class="tbtn wide" id="wlnew">Get started</button><button class="lkl" id="wlrest">Restore from a backup file</button>`);
   $('#wlnew').onclick=()=>{lockShell(`${lockHead('Create a passcode','You’ll use it to unlock Cultivate. At least 6 characters — iPhone can save it in Passwords.')}<form id="npf"><input type="text" name="username" value="Cultivate" autocomplete="username" hidden><input id="np1" class="lkin" type="password" autocomplete="new-password" placeholder="Passcode"><input id="np2" class="lkin" type="password" autocomplete="new-password" placeholder="Confirm passcode"><button class="tbtn wide" id="npgo">Continue</button></form>`);
     $('#np1').focus();
-    $('#npf').onsubmit=async e=>{e.preventDefault();const a=$('#np1').value,b=$('#np2').value;if(a.length<6){$('.lks').textContent='Use at least 6 characters.';return}if(a!==b){$('.lks').textContent='Passcodes didn’t match.';return}
+    $('#npf').onsubmit=async e=>{e.preventDefault();const a=$('#np1').value,b=$('#np2').value;if(a.length<6){$('.lks').textContent='Use at least 6 characters.';return}if(a!==b){$('.lks').textContent='Passcodes didn’t match.';return}if(!weakOk(a))return;
       $('#npgo').disabled=true;$('#npgo').textContent='Encrypting…';
       const raw=rand(32),rk=newRecoveryKey();VAULT={v:1,id:uid(),created:new Date().toISOString(),pass:await wrapPass(raw,a),rec:await wrapRec(raw,rk)};await storeVault();
       showRecoveryOnboard(raw,rk)}};
@@ -980,10 +1115,13 @@ function showWelcome(){
 function showRecoveryOnboard(raw,rk){
   lockShell(`${lockHead('Save your recovery key','If you ever forget your passcode, this is the only other way to unlock your data. Save it in Passwords or Notes.')}<div class="rkey big" id="rkey">${rkHTML(rk)}</div>
    <div class="lkrow"><button class="lkb" id="rkcopy">${icon('copy',20)}<span>Copy</span></button>${navigator.share?`<button class="lkb" id="rkshare">${icon('share',20)}<span>Share</span></button>`:''}</div>
-   <label class="lkchk"><input type="checkbox" id="rksaved"> I saved my recovery key</label><button class="tbtn wide" id="rkdone" disabled>Continue</button>`);
+   <label class="lkchk"><input type="checkbox" id="rksaved"> I saved my recovery key</label>
+   <input id="rkconfirm" class="lkin" autocapitalize="characters" autocomplete="off" placeholder="Type its last 5 characters to confirm" aria-label="Last 5 characters of your recovery key" maxlength="6" disabled>
+   <button class="tbtn wide" id="rkdone" disabled>Continue</button>`);
   $('#rkcopy').onclick=()=>navigator.clipboard&&navigator.clipboard.writeText(rk).then(()=>toast('Copied'),()=>toast('Couldn’t copy — write it down'));
   if($('#rkshare'))$('#rkshare').onclick=()=>navigator.share({text:'Cultivate recovery key: '+rk}).catch(()=>{});
-  $('#rksaved').onchange=e=>{$('#rkdone').disabled=!e.target.checked};
+  const last=rk.slice(-5),upd=()=>{$('#rkconfirm').disabled=!$('#rksaved').checked;$('#rkdone').disabled=!($('#rksaved').checked&&normRec($('#rkconfirm').value)===last)};
+  $('#rksaved').onchange=()=>{upd();if($('#rksaved').checked)$('#rkconfirm').focus()};$('#rkconfirm').addEventListener('input',upd);
   $('#rkdone').onclick=()=>unlockWith(raw,true)}
 let unlocking=false;
 async function unlockWith(raw,firstRun){if(unlocking)return;unlocking=true;
@@ -997,12 +1135,19 @@ async function unlockWith(raw,firstRun){if(unlocking)return;unlocking=true;
     if(src==='mirror'||src==='snapshot')toast('🛟 Main storage was empty or damaged — recovered your data from the backup copy on this iPhone.',10000);
     else if(firstRun&&hasWebAuthn())setTimeout(()=>{if(DEK&&!VAULT.face)actionSheet('Unlock with Face ID?',[{label:'Turn on Face ID',fn:()=>enableFaceId().catch(e=>toast(esc(e.message),7000))}])},600);
     if(navigator.storage&&navigator.storage.persist)navigator.storage.persist().catch(()=>{});
-    afterUpdateNotice();dailySnapshot();
+    afterUpdateNotice();dailySnapshot();offerDraft();
   }catch(e){console.error(e);window.__rescue&&window.__rescue('Unlocked, but the app failed to load: '+(e.message||e),true)}
   finally{unlocking=false}}
-async function lock(){if(!DEK)return;await flushSave();DB=null;DEK=null;sheetClose();closeAS();$('#view').innerHTML='';$('#navL').innerHTML=$('#navR').innerHTML='';showLock()}
+async function lock(){if(!DEK)return;
+  try{if(CUR&&CUR.draft&&CUR.dirty&&CUR.dirty()){DB.settings.draft={...CUR.draft(),ts:Date.now()};save()}}catch(e){}
+  await flushSave();DB=null;DEK=null;sheetClose();closeAS();$('#view').innerHTML='';$('#navL').innerHTML=$('#navR').innerHTML='';showLock()}
+function offerDraft(){const d=S().draft;if(!d)return;delete S().draft;save();
+  if(Date.now()-d.ts>7*864e5||!CFG[d.c])return;
+  const pv=Object.values(d.values||{}).find(v=>typeof v==='string'&&v.trim()&&!/^\d{4}-\d{2}-\d{2}$/.test(v)&&isNaN(+v));
+  setTimeout(()=>actionSheet(`Resume your unsaved ${d.title.replace(/^(New|Edit) /,'').toLowerCase()}${pv?` “${pv.trim().slice(0,40)}”`:''}?`,[{label:'Resume editing',fn:()=>{const it=d.id?find(d.c,d.id):null;if(d.id&&!it)return toast('That item was deleted.');editItem(d.c,it,d.preset,null,d.values)}},{label:'Discard draft',danger:1,fn:()=>toast('Draft discarded')}]),700)}
 let hiddenAt=0;
 document.addEventListener('visibilitychange',()=>{
+  document.body.classList.toggle('veil',document.visibilityState==='hidden'&&!!DEK);
   if(document.visibilityState==='hidden'){hiddenAt=Date.now();if(DEK){flushSave();if(+S().lockAfter===0)lock()}}
   else if(DEK&&hiddenAt&&Date.now()-hiddenAt>=(+S().lockAfter)*60000)lock()});
 
@@ -1024,9 +1169,10 @@ function askSecretAnywhere(h,p){if(DEK)return askSecret('Backup Passcode','Passc
   return new Promise(res=>{lockShell(`${lockHead(h,p)}<form id="bkf"><input id="bkin" class="lkin" type="password" placeholder="Passcode or recovery key"><button class="tbtn wide">Open backup</button></form><button class="lkl" id="bkx">Cancel</button>`);
     $('#bkf').onsubmit=e=>{e.preventDefault();res($('#bkin').value)};$('#bkx').onclick=()=>res(null)})}
 const DO={
-  export:async()=>{const ok=await download(`cultivate-backup-${today()}.json`,await backupFileText(),'application/json');if(ok){S().lastBackup=today();save();render();refreshSheet()}},
+  export:async()=>{const ok=await download(`cultivate-backup-${today()}.json`,await backupFileText(),'application/json');if(ok){S().lastBackup=today();S().changes=0;save();render();refreshSheet()}},
   csv:()=>{const rows=[['date','species','tub','flush','wet_g','dry_g','notes'],...DB.harvests.slice().sort((a,b)=>(a.date||'').localeCompare(b.date||'')).map(h=>[h.date,sp(h.speciesId),nm('tubs',h.tubId),h.flush??'',h.wet??'',h.dry??'',h.notes||''])];
-    download(`cultivate-harvests-${today()}.csv`,rows.map(r=>r.map(v=>`"${String(v).replace(/"/g,'""')}"`).join(',')).join('\n'),'text/csv')},
+    const cell=v=>{let t=String(v);if(typeof v==='string'&&/^[=+\-@\t\r]/.test(t))t="'"+t;return`"${t.replace(/"/g,'""')}"`};
+    download(`cultivate-harvests-${today()}.csv`,'\ufeff'+rows.map(r=>r.map(cell).join(',')).join('\r\n'),'text/csv;charset=utf-8')},
   import:()=>{$('#imp').dataset.mode='replace';$('#imp').click()},
   wipe:()=>{if(confirm('Erase ALL Cultivate data on this iPhone? A snapshot is kept so you can undo.')&&prompt('Type ERASE to confirm')==='ERASE'){replaceData(seed(),'pre-wipe').then(()=>{sheetClose();toast('Erased. Undo from Settings → Snapshots.')})}},
   snapnow:async()=>{toast((await snapshot('manual'))?'📸 Encrypted snapshot saved':'Snapshot failed');refreshSheet()}
@@ -1038,12 +1184,15 @@ $('#imp').addEventListener('change',e=>{const f=e.target.files[0],mode=e.target.
       VAULT={v:1,id:b.vault.id||uid(),created:new Date().toISOString(),pass:b.vault.pass,rec:b.vault.rec};await storeVault();
       DEK=await importDEK(b.raw);DB=migrate(b.data);save();await flushSave();DEK=null;DB=null;await unlockWith(b.raw);toast('✅ Restored. Unlock with that backup’s passcode from now on.',8000);return}
     const b=await readBackupFile(String(r.result));if(!b)return;
-    if(confirm('Replace everything on this iPhone with this backup? (A snapshot of your current data is saved first.)')){await replaceData(b.data,'pre-import');b.raw&&b.raw.fill(0);sheetClose();toast('✅ Restored from file')}}
+    const j=JSON.parse(String(r.result)),when=j.created?new Date(j.created).toLocaleString([], {month:'short',day:'numeric',year:'numeric',hour:'numeric',minute:'2-digit'}):'an unknown date';
+    if(confirm(`Backup from ${when}${j.version?' (v'+j.version+')':''}:\n${snapStats(normalize(b.data))}\n\nReplace everything on this iPhone with it? (A snapshot of your current data is saved first.)`)){await replaceData(b.data,'pre-import');b.raw&&b.raw.fill(0);sheetClose();toast('✅ Restored from file')}}
   catch(err){toast(esc(err.message||'That file doesn’t look like a Cultivate backup.'),6000);if(mode==='welcome')showWelcome()}};r.readAsText(f)});
 
 /* ---------- global input ---------- */
 function quickLog(b){const[c,id]=b.dataset.quick.split(':'),x=find(c,id),inp=$('#q_'+id),v=inp.value.trim();if(v===''){inp.focus();return}
-  const pct=Math.max(0,Math.min(100,Number(v)));DB.journal.push({id:uid(),ref:id,refCol:c,t:Date.now(),date:today(),pct,note:''});
+  const n=Number(v);if(!Number.isFinite(n)||n<0||n>100){toast('⚠️ Enter a % from 0 to 100');inp.select&&inp.select();return}
+  const pct=Math.round(n*10)/10,same=entriesFor(id).find(j=>j.date===today()&&j.pct!=null&&j.pct!=='');
+  if(same){same.pct=pct;same.t=Date.now()}else DB.journal.push({id:uid(),ref:id,refCol:c,t:Date.now(),date:today(),pct,note:''});
   if(c==='spawn'&&pct>=100&&(x.status||'Colonizing')==='Colonizing')x.status='Fully colonized';inp.blur();changed();toast(`${esc(title(c,x))}: ${pct}% logged`)}
 document.addEventListener('click',e=>{
   if(!DB)return;
@@ -1055,9 +1204,20 @@ document.addEventListener('click',e=>{
 });
 document.addEventListener('change',e=>{const d=e.target.dataset||{};if(!DB)return;
   if(d.set){const v=Number(e.target.value);if(!Number.isNaN(v)){S()[d.set]=v;save();render()}}});
-document.addEventListener('keydown',e=>{if(e.key==='Enter'&&e.target.id&&e.target.id.startsWith('q_')){e.preventDefault();e.target.nextElementSibling.click()}if(e.key==='Escape'){closeAS();sheetClose()}});
+document.addEventListener('keydown',e=>{
+  if((e.key==='Enter'||e.key===' ')&&e.target.matches&&e.target.matches('[data-fn]:not(button):not(input)')){e.preventDefault();e.target.click();return}
+  if(e.key==='/'&&DB&&!e.target.closest('input,textarea,select')){e.preventDefault();openSearch();return}if(e.key==='Enter'&&e.target.id&&e.target.id.startsWith('q_')){e.preventDefault();e.target.nextElementSibling.click()}if(e.key==='Escape'){if($('#as').classList.contains('on'))closeAS();else if(STACK.length)userBack()}});
+/* ---------- diagnostics (kept on this iPhone only, never sent anywhere; no grow data) ---------- */
+const DIAG=(()=>{try{return JSON.parse(localStorage.getItem('cultivate.diag')||'[]')}catch(e){return[]}})();
+let lastErrToast=0;
+function logError(msg,where){const m=String(msg||'error').slice(0,300);DIAG.push({t:new Date().toISOString(),v:APP_VERSION,m,w:String(where||'').slice(0,120)});while(DIAG.length>30)DIAG.shift();
+  try{localStorage.setItem('cultivate.diag',JSON.stringify(DIAG))}catch(e){}
+  if(window.__booted&&Date.now()-lastErrToast>8000){lastErrToast=Date.now();toast('⚠️ Something went wrong, but your data is safe. Details are in Settings → Diagnostics.',7000)}}
+window.addEventListener('error',e=>{if(window.__booted)logError(e.message,(e.filename||'').split('/').pop()+':'+e.lineno)});
+window.addEventListener('unhandledrejection',e=>{if(window.__booted)logError(e.reason&&e.reason.message||e.reason,'promise')});
 /* ---------- toast ---------- */
 let toastT;function toast(msg,ms=4500){const t=$('#toast');t.innerHTML=msg;t.className='show';clearTimeout(toastT);if(ms)toastT=setTimeout(()=>t.className='',ms)}
+function undoable(msg,undo){toast(`<span>${msg}</span><button class="tact" type="button">Undo</button>`,7000);const b=$('#toast .tact');if(b)b.onclick=e=>{e.stopPropagation();$('#toast').className='';undo()}}
 
 /* ---------- self-update (installs only at the lock screen, so it never interrupts you) ---------- */
 const canSW=()=>'serviceWorker'in navigator&&(location.protocol==='https:'||['localhost','127.0.0.1'].includes(location.hostname));
